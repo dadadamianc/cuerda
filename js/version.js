@@ -1,8 +1,11 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_VERSION = '1.3.3';
+window.CUERDA_VERSION = '1.3.4';
 window.CUERDA_CHANGES = [
+  ['1.3.4', 'Nombre más bonito', [
+    'La palabra Cuerda ahora pasa suave de tu color principal a tu color de acento, sin tonos opacos en el medio.'
+  ]],
   ['1.3.3', 'Detalle visual', [
     'Las notas musicales flotantes ya no pasan por encima del nombre Cuerda en el celular.'
   ]],

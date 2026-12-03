@@ -286,7 +286,7 @@ h3.center,.center{text-align:center}
 @keyframes drawC{from{stroke-dashoffset:100}}
 @keyframes popC{from{transform:scale(0)}}
 .wm{font-family:Fredoka,Nunito,sans-serif;font-weight:600;letter-spacing:-.01em;display:inline-flex}
-.wm i{font-style:normal;display:inline-block;background:linear-gradient(120deg,var(--pri),var(--sec));-webkit-background-clip:text;background-clip:text;color:transparent}
+.wm i{font-style:normal;display:inline-block;color:var(--pri);color:color-mix(in oklch,var(--pri),var(--acc) calc(var(--i) * 13%))}
 .wm.anim i{animation:wmIn .55s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(var(--i) * 55ms + .7s)}
 @keyframes wmIn{from{opacity:0;transform:translateY(16px) scale(.8)}}
 #splash{position:fixed;inset:0;z-index:200;display:grid;place-items:center;align-content:center;gap:10px;background:var(--hero);transition:opacity .55s ease,transform .55s ease;cursor:pointer}
