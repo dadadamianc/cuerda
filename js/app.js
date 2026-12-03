@@ -65,10 +65,12 @@
   };
   async function ai(prompt, json, tier = 'default') {
     if (caps.sample) { try { return json ? await caps.sample.json(prompt, { modelTier: tier }) : (await caps.sample(prompt, { modelTier: tier })).text; } catch (e) { if (e && e.code === 'not_granted') caps.sample = null; return null; } }
+    if (window.MyAI && MyAI.ready()) { try { return await MyAI.ask(prompt, json); } catch (e) { console.warn(e); toast('Tu IA no respondió (' + String(e.message || e).slice(0, 40) + '). Revisa tu clave en Perfil → Mi IA.', 4500); return null; } }
     if (CONFIG.aiEndpoint) { try { const r = await fetch(CONFIG.aiEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, json }) }).then(r => r.json()); return json ? (typeof r.text === 'string' ? JSON.parse(r.text.replace(/^```json|```$/g, '')) : r.json) : r.text; } catch (e) { return null; } }
     return null;
   }
-  const hasAI = () => !!(caps.sample || CONFIG.aiEndpoint);
+  const hasAI = () => !!(caps.sample || CONFIG.aiEndpoint || (window.MyAI && MyAI.ready()));
+  const arr = j => Array.isArray(j) ? j : (j && typeof j === 'object' ? Object.values(j).find(Array.isArray) || null : null);
 
   /* ---------- Voz ---------- */
   const tutor = () => U.TUTORS[S.settings.tutor] || U.TUTORS.lia;
@@ -155,8 +157,8 @@
 
   /* ---------- Tu música: importar, gustos y recomendaciones ---------- */
   async function aiExtract(txt) {
-    const j = await ai(`Este texto se copió de una app de música (playlist, biblioteca o historial). Extrae las canciones. Devuelve SOLO JSON: [{"t":"título","a":"artista"}]. Ignora duraciones, álbumes, botones y textos de la interfaz. Máximo 80.\n\n${txt.slice(0, 7000)}`, true, 'quick');
-    return Array.isArray(j) ? j.filter(x => x && x.t).map(x => ({ t: TS.clean(x.t), a: TS.clean(x.a || ''), when: '', ms: 0 })) : null;
+    let j = await ai(`Este texto se copió de una app de música (playlist, biblioteca o historial). Extrae las canciones. Devuelve SOLO JSON: [{"t":"título","a":"artista"}]. Ignora duraciones, álbumes, botones y textos de la interfaz. Máximo 80.\n\n${txt.slice(0, 7000)}`, true, 'quick');
+    j = arr(j); return Array.isArray(j) ? j.filter(x => x && x.t).map(x => ({ t: TS.clean(x.t), a: TS.clean(x.a || ''), when: '', ms: 0 })) : null;
   }
   async function absorb(plays, source) {
     if (!plays || !plays.length) return toast('No encontré canciones ahí. Prueba con otro archivo o copia la lista otra vez.', 4000);
@@ -165,7 +167,7 @@
     S.taste.hist = sum;
     S.taste.artists = [...new Set(sum.artists.slice(0, 12).concat(S.taste.artists))].slice(0, 40);
     let gs = TS.guessGenres(sum.artists);
-    if (hasAI()) { const j = await ai(`Clasifica a estos artistas en géneros. Usa SOLO nombres de esta lista: ${TS.GENRES.join(' | ')}. Devuelve SOLO JSON: un arreglo con los géneros ordenados del más al menos escuchado (máximo 8). Artistas: ${sum.artists.slice(0, 30).join(', ')}`, true, 'quick'); if (Array.isArray(j)) gs = j.filter(g => TS.GENRES.includes(g)).concat(gs); }
+    if (hasAI()) { const j = await ai(`Clasifica a estos artistas en géneros. Usa SOLO nombres de esta lista: ${TS.GENRES.join(' | ')}. Devuelve SOLO JSON: un arreglo con los géneros ordenados del más al menos escuchado (máximo 8). Artistas: ${sum.artists.slice(0, 30).join(', ')}`, true, 'quick'); const ja = arr(j); if (Array.isArray(ja)) gs = ja.filter(g => TS.GENRES.includes(g)).concat(gs); }
     S.taste.genres = [...new Set(gs.slice(0, 8).concat(S.taste.genres))];
     if (!S.taste.sources.includes(source)) S.taste.sources.push(source);
     S.taste.recs = null; Store.save();
@@ -174,7 +176,7 @@
   }
   async function songsForArtists(artists) {
     const j = await ai(`Sugiere canciones POPULARES de estos artistas que se puedan tocar en guitarra acústica (de fáciles a medias): ${artists.slice(0, 12).join(', ')}. 2 o 3 por artista. Devuelve SOLO JSON: [{"t":"título exacto","a":"artista"}].`, true, 'quick');
-    return Array.isArray(j) ? j.filter(x => x && x.t && x.a).slice(0, 36) : [];
+    const ja = arr(j); return Array.isArray(ja) ? ja.filter(x => x && x.t && x.a).slice(0, 36) : [];
   }
   const tasteKey = () => [S.taste.genres.join(','), S.taste.artists.slice(0, 10).join(','), (S.taste.hist.top || []).slice(0, 5).map(x => x.t).join(',')].join('|');
   let recBusy = false;
@@ -185,7 +187,7 @@
     const lvl = LES[Math.min(curIndex(), LES.length - 1)].lvl;
     const j = await ai(`Eres el recomendador de una app para aprender guitarra acústica. Perfil musical: géneros ${S.taste.genres.join(', ') || 'variados'}; artistas ${S.taste.artists.slice(0, 15).join(', ') || 'no indicados'}; más escuchadas: ${(S.taste.hist.top || []).slice(0, 10).map(x => x.t + ' - ' + x.a).join('; ') || 'sin datos'}. Nivel ${lvl}/10. Recomienda 24 canciones reales que esta persona disfrutaría tocar en guitarra: mezcla sus artistas, artistas parecidos y algunos géneros cercanos para ampliar sus gustos. Devuelve SOLO JSON: [{"t":"título","a":"artista","why":"razón de 3-6 palabras en español","d":1-5 dificultad}].`, true);
     recBusy = false;
-    if (Array.isArray(j)) { S.taste.recs = { key: k, at: Date.now(), list: j.filter(x => x && x.t && x.a).slice(0, 24) }; Store.save(); if (!window.Player || !window.Player.active) render(); }
+    const ja = arr(j); if (Array.isArray(ja)) { S.taste.recs = { key: k, at: Date.now(), list: ja.filter(x => x && x.t && x.a).slice(0, 24) }; Store.save(); if (!window.Player || !window.Player.active) render(); }
   }
 
   /* ---------- Canciones ---------- */
@@ -247,32 +249,40 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
   }
 
   /* ---------- Spotify en tu propia publicación (PKCE) ---------- */
-  const spotifyPKCE = () => !IN_CLAUDE && !!CONFIG.spotifyClientId;
+  const spId = () => { try { return CONFIG.spotifyClientId || localStorage.getItem('cuerda.spid') || ''; } catch (e) { return CONFIG.spotifyClientId || ''; } };
+  const spotifyPKCE = () => !IN_CLAUDE;
+  const spRedirect = () => CONFIG.spotifyRedirect || (location.origin + location.pathname);
   const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   async function spotifyLogin() {
+    if (!spId()) return window.Views.spotifySetup();
     const v = b64url(crypto.getRandomValues(new Uint8Array(48))), ch = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
     sessionStorage.setItem('sp_v', v); sessionStorage.setItem('sp_back', location.hash || '#inicio');
-    const q = new URLSearchParams({ client_id: CONFIG.spotifyClientId, response_type: 'code', redirect_uri: CONFIG.spotifyRedirect || (location.origin + location.pathname), scope: 'user-top-read user-read-recently-played playlist-read-private user-library-read', code_challenge_method: 'S256', code_challenge: ch });
+    const q = new URLSearchParams({ client_id: spId(), response_type: 'code', redirect_uri: spRedirect(), scope: 'user-top-read user-read-recently-played playlist-read-private user-library-read', code_challenge_method: 'S256', code_challenge: ch });
     location.href = 'https://accounts.spotify.com/authorize?' + q;
   }
   async function spotifyReturn() {
-    if (!spotifyPKCE()) return; const p = new URLSearchParams(location.search), code = p.get('code'), v = sessionStorage.getItem('sp_v'); if (!code || !v) return;
+    if (IN_CLAUDE || !spId()) return; const p = new URLSearchParams(location.search), code = p.get('code'), v = sessionStorage.getItem('sp_v'); if (!code || !v) return;
     history.replaceState(null, '', location.pathname + (sessionStorage.getItem('sp_back') || '#inicio'));
     try {
-      const tok = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: CONFIG.spotifyClientId, grant_type: 'authorization_code', code, redirect_uri: CONFIG.spotifyRedirect || (location.origin + location.pathname), code_verifier: v }) }).then(r => r.json());
+      const tok = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: spId(), grant_type: 'authorization_code', code, redirect_uri: spRedirect(), code_verifier: v }) }).then(r => r.json());
       const get = path => fetch('https://api.spotify.com/v1/' + path, { headers: { Authorization: 'Bearer ' + tok.access_token } }).then(r => r.ok ? r.json() : null).catch(() => null);
-      const [top, rec, liked] = await Promise.all([get('me/top/tracks?limit=50&time_range=medium_term'), get('me/player/recently-played?limit=50'), get('me/tracks?limit=50')]);
+      if (!tok.access_token) throw new Error('token');
+      const [top, rec, liked, pls] = await Promise.all([get('me/top/tracks?limit=50&time_range=medium_term'), get('me/player/recently-played?limit=50'), get('me/tracks?limit=50'), get('me/playlists?limit=10')]);
+      let plTracks = [];
+      for (const pl of (pls && pls.items || []).slice(0, 5)) { const r = await get('playlists/' + pl.id + '/tracks?limit=50') || await get('playlists/' + pl.id + '/items?limit=50'); (r && r.items || []).forEach(x => { const tr = x.track || x.item; if (tr && tr.name) plTracks.push({ t: tr.name, a: (tr.artists || []).map(a => a.name).join(', '), when: x.added_at || '', ms: 0 }); }); }
       const plays = [];
       (top && top.items || []).forEach((t, i) => { for (let k = 0; k < Math.max(1, 6 - Math.floor(i / 10)); k++) plays.push({ t: t.name, a: t.artists.map(a => a.name).join(', '), when: '', ms: 0 }); });
       (rec && rec.items || []).forEach(x => plays.push({ t: x.track.name, a: x.track.artists.map(a => a.name).join(', '), when: x.played_at, ms: 0 }));
       (liked && liked.items || []).forEach(x => plays.push({ t: x.track.name, a: x.track.artists.map(a => a.name).join(', '), when: x.added_at, ms: 0 }));
+      plays.push(...plTracks);
+      if (!plays.length) throw new Error('vacío');
       await absorb(plays, 'Spotify');
-    } catch (e) { toast('Spotify no respondió. En modo desarrollo solo entran las cuentas que autorizaste en tu panel de Spotify.', 5000); }
+    } catch (e) { toast('Spotify no respondió. Revisa que en tu app de Spotify for Developers la dirección de regreso sea exactamente ' + spRedirect() + ' y que tu correo esté en “User Management”.', 7000); }
     render();
   }
 
   window.App = { get S() { return S; }, set S(v) { S = v; }, fresh, Store, save: () => Store.save(), say, speak, hush, coach, toast, confetti, addXP, completeLesson, track, ensureMic, songById, allSongs, findSong, playAny, songScore, parseSheet,
-    curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyPKCE, FB, KEY, low,
+    curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyPKCE, spId, spRedirect, FB, KEY, low,
     render: () => render() };
   function render() { window.Views && window.Views.render(); }
   window.addEventListener('DOMContentLoaded', () => { TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });

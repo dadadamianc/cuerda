@@ -40,21 +40,38 @@
   };
   function tutorSVG(id = 'lia', mood = 'happy', cls = 'tutor') {
     const t = TUTORS[id] || TUTORS.lia, H = t.hair, K = t.skin;
-    let back = '', front = '', acc = '';
+    let back = '', front = '', acc = '', fur = '';
+    // Cada peinado tiene volumen atrás y un "casco" delante que cubre toda la parte de arriba de la cabeza
+    const CAP = `<path d="M35.5 57C33.5 37 45 29 60 29S86.5 37 84.5 57C81 47 72 42.5 60 42.5S39 47 35.5 57Z" fill="${H}"/>`;
+    const circ = (arr, f = H) => `<g fill="${f}">${arr.map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}"/>`).join('')}</g>`;
     switch (t.style) {
-      case 'curls': back = `<g fill="${H}">${[[34, 50, 15], [30, 68, 13], [86, 50, 15], [90, 68, 13], [40, 34, 15], [60, 27, 17], [80, 34, 15], [33, 85, 11], [87, 85, 11]].map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="${c[2]}"/>`).join('')}</g>`; front = `<path d="M38 46c6-12 38-14 44 0-10-5-32-6-44 0z" fill="${H}"/>`; break;
-      case 'braid': back = `<path d="M34 60c-4-26 10-38 26-38s30 12 26 38c-2 12-4 22-6 30H40c-2-8-4-18-6-30z" fill="${H}"/><g fill="${H}">${[0, 1, 2, 3].map(i => `<ellipse cx="${86 + (i % 2) * 2}" cy="${72 + i * 9}" rx="6" ry="5.5"/>`).join('')}</g>`; front = `<path d="M36 52c2-18 16-24 24-24 12 0 24 8 25 24-8-10-20-13-26-12-8 2-16 6-23 12z" fill="${H}"/>`; break;
-      case 'bangs': back = `<path d="M32 74c-6-32 10-48 28-48s34 16 28 48l-6 6V54H38v26z" fill="${H}"/>`; front = `<path d="M36 56c0-18 12-26 24-26s24 8 24 26c-14-4-34-4-48 0z" fill="${H}"/>`; break;
-      case 'beanie': back = ''; front = `<path d="M34 54c0-20 12-30 26-30s26 10 26 30z" fill="${t.shirt}" opacity=".9"/><rect x="32" y="48" width="56" height="9" rx="4.5" fill="${t.shirt}"/><circle cx="60" cy="22" r="5" fill="${t.shirt}"/>`; break;
-      case 'curlyshort': back = `<g fill="${H}">${[[42, 40], [50, 34], [60, 32], [70, 34], [78, 40], [38, 50], [82, 50]].map(c => `<circle cx="${c[0]}" cy="${c[1]}" r="8"/>`).join('')}</g>`; break;
-      case 'wavy': back = `<path d="M35 58c-3-22 10-34 26-34 15 0 28 10 25 34-3-8-6-12-8-12-6 4-26 4-36-2-3 3-6 8-7 14z" fill="${H}"/>`; front = `<path d="M40 44c10-8 30-10 42 2-6-2-12-2-16 1-6-4-16-6-26-3z" fill="${H}"/>`; break;
-      case 'undercut': back = `<path d="M36 52c-2-22 12-30 24-30 16 0 28 8 26 24-10-6-30-10-50 6z" fill="${H}"/>`; front = `<path d="M42 40c10-12 34-10 42 6-14-6-28-6-42-6z" fill="${H}"/>`; break;
+      case 'curls':
+        back = circ([[34, 50, 15], [30, 68, 13], [86, 50, 15], [90, 68, 13], [40, 34, 15], [60, 27, 17], [80, 34, 15], [33, 85, 11], [87, 85, 11], [28, 80, 9], [92, 80, 9]]);
+        front = CAP + circ([[39, 49, 5.5], [45, 42, 6.5], [53, 38, 6.5], [61, 37, 6.5], [69, 38.5, 6.5], [76, 42, 6.5], [81, 49, 5.5]]); break;
+      case 'braid':
+        back = `<path d="M34 62C30 35 44 24 60 24S90 35 86 62L88 90H32Z" fill="${H}"/>` + circ([0, 1, 2, 3, 4].map(i => [87 + (i % 2) * 2.5, 66 + i * 8, 5.6]));
+        front = CAP + `<path d="M58 30C57 35 57 39 58 43" stroke="${K}" stroke-width="1.6" fill="none" opacity=".7"/>`; break;
+      case 'bangs':
+        back = `<path d="M31 78C25 40 42 24 60 24S95 40 89 78L83 82V56H37V82Z" fill="${H}"/>`;
+        front = `<path d="M35.5 56C35 38 46 30 60 30S85 38 84.5 56C77 50 69 51 60 51S43 50 35.5 56Z" fill="${H}"/>`; break;
+      case 'beanie':
+        front = `<g fill="${H}" opacity=".85"><rect x="36" y="52" width="4" height="9" rx="2"/><rect x="80" y="52" width="4" height="9" rx="2"/></g>
+          <path d="M33 51C33 30 45 21 60 21S87 30 87 51Z" fill="${t.shirt}"/><path d="M33 51C33 30 45 21 60 21S87 30 87 51Z" fill="#000" opacity=".12"/>
+          <rect x="31" y="44" width="58" height="11" rx="5.5" fill="${t.shirt}"/>${[38, 46, 54, 62, 70, 78].map(x => `<rect x="${x}" y="45.5" width="2.4" height="8" rx="1.2" fill="#fff" opacity=".35"/>`).join('')}<circle cx="60" cy="19" r="6" fill="${t.shirt}"/>`; break;
+      case 'curlyshort':
+        front = CAP + circ([[39, 48, 6.5], [43, 40, 7], [50, 34, 7.5], [58, 31, 7.5], [66, 31, 7.5], [74, 34, 7.5], [80, 40, 7], [82, 48, 6.5]]); break;
+      case 'wavy':
+        back = `<path d="M34 62C30 38 44 26 61 26S90 38 86 62Z" fill="${H}"/>`;
+        front = CAP + `<path d="M37 52C43 37 62 30 83 41C74 41 66 43 58 47C51 45 44 47 37 52Z" fill="${H}"/><path d="M47 40C55 35 66 34 75 37" stroke="#fff" stroke-width="1.5" opacity=".25" fill="none"/>`; break;
+      case 'undercut':
+        front = `<path d="M35.5 57C33.5 37 45 29 60 29S86.5 37 84.5 57C81 47 72 42.5 60 42.5S39 47 35.5 57Z" fill="#3b2c27"/>
+          <path d="M37 47C39 30 56 23 72 27C84 30 89 40 85 51C77 42 63 40 49 45C44 47 40 48 37 47Z" fill="${H}"/>`; break;
     }
     if (t.acc === 'hoops') acc = `<circle cx="35.5" cy="72" r="3.4" fill="none" stroke="#f2c14e" stroke-width="2"/><circle cx="84.5" cy="72" r="3.4" fill="none" stroke="#f2c14e" stroke-width="2"/>`;
     if (t.acc === 'flower') acc = `<g transform="translate(80 38)">${[0, 72, 144, 216, 288].map(a => `<ellipse rx="3.4" ry="5.5" transform="rotate(${a}) translate(0 -4)" fill="#ff6f91"/>`).join('')}<circle r="2.6" fill="#ffd166"/></g>`;
     if (t.acc === 'glasses') acc = `<g fill="rgba(255,255,255,.25)" stroke="#3a2a2a" stroke-width="2"><circle cx="50" cy="63" r="7.5"/><circle cx="70" cy="63" r="7.5"/></g><path d="M57.5 63h5" stroke="#3a2a2a" stroke-width="2"/>`;
-    if (t.acc === 'beard') acc = `<path d="M38 66c2 20 12 28 22 28s20-8 22-28c-4 8-8 10-10 10-6-4-18-4-24 0-2 0-6-2-10-10z" fill="${H}"/>`;
-    if (t.acc === 'stubble') acc = `<path d="M42 72c4 14 12 19 18 19s14-5 18-19c-4 6-10 9-18 9s-14-3-18-9z" fill="${H}" opacity=".35"/>`;
+    if (t.acc === 'beard') fur = `<path d="M37 64c1 18 11 29 23 29s22-11 23-29c-4 7-7 10-11 11-4-3-8-4-12-4s-8 1-12 4c-4-1-7-4-11-11z" fill="${H}"/><path d="M50 79q10-5 20 0q-10 4-20 0z" fill="${H}"/>`;
+    if (t.acc === 'stubble') fur = `<path d="M41 70c3 14 11 20 19 20s16-6 19-20c-4 6-10 8-19 8s-15-2-19-8z" fill="${H}" opacity=".28"/>`;
     if (t.acc === 'earring') acc = `<circle cx="84.5" cy="73" r="2.6" fill="var(--acc)"/>`;
     const eyes = mood === 'cheer' ? `<path d="M45 64q5-6 10 0M65 64q5-6 10 0" stroke="#24150f" stroke-width="3" fill="none" stroke-linecap="round"/>` :
       `<g fill="#24150f"><ellipse cx="50" cy="63" rx="3.3" ry="4"/><ellipse cx="70" cy="63" rx="3.3" ry="4"/></g><g fill="#fff"><circle cx="51.2" cy="61.6" r="1.1"/><circle cx="71.2" cy="61.6" r="1.1"/></g><g class="lids" fill="${K}"><rect x="45" y="58" width="11" height="10"/><rect x="65" y="58" width="11" height="10"/></g>`;
@@ -70,7 +87,7 @@
       <path d="M22 122c2-22 18-32 38-32s36 10 38 32z" fill="${t.shirt}"/><path d="M50 90l10 10 10-10" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.5"/>
       <rect x="53" y="80" width="14" height="14" rx="6" fill="${K}"/>
       <g class="hd"><ellipse cx="35" cy="66" rx="4" ry="6" fill="${K}"/><ellipse cx="85" cy="66" rx="4" ry="6" fill="${K}"/>
-      <ellipse cx="60" cy="62" rx="24" ry="27" fill="${K}"/>${front}${eyes}${brows}
+      <ellipse cx="60" cy="62" rx="24" ry="27" fill="${K}"/><ellipse cx="60" cy="88" rx="14" ry="3" fill="#000" opacity=".06"/>${fur}${front}${eyes}${brows}
       <circle cx="44" cy="73" r="4.5" fill="#ff7a7a" opacity=".3"/><circle cx="76" cy="73" r="4.5" fill="#ff7a7a" opacity=".3"/>
       <g class="mouth">${mouth}</g>${acc}</g></g>
       <g class="nt" fill="var(--pri)" font-size="14" font-weight="800"><text x="96" y="70">♪</text><text x="104" y="60">♫</text></g>
@@ -217,7 +234,18 @@
       default: return '';
     }
   }
-  function logo() { return `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3c9 0 15 6 15 14 0 10-8 20-15 20S5 27 5 17C5 9 11 3 20 3z" fill="var(--pri)"/><path d="M14 13v13M20 11v17M26 13v13" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>`; }
+  // Logo de Cuerda: una flor hecha de cuerdas que vibran. Cada pétalo es la forma que dibuja una cuerda
+  // al vibrar entre dos puntos fijos (su "vientre"); juntas florecen como la música cuando practicas.
+  let lgN = 0;
+  function logo(cls = 'logo', anim) {
+    const id = 'lg' + (++lgN);
+    const petals = [0, 1, 2, 3, 4].map(i => `<g transform="rotate(${i * 72} 60 60)"><g class="pt" style="--i:${i}"><path class="pv" d="M60 60C82 46 80 22 60 11C40 22 38 46 60 60Z" fill="url(#${id}a)"/><path class="ps" d="M60 58V16" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".75"/></g></g>`).join('');
+    return `<svg class="${cls} ${anim ? 'anim' : ''}" viewBox="0 0 120 120" aria-hidden="true"><defs>
+      <linearGradient id="${id}a" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--pri)"/><stop offset="1" stop-color="var(--sec)"/></linearGradient></defs>
+      <g class="fl" style="mix-blend-mode:multiply">${petals}</g>
+      <circle class="ct" cx="60" cy="60" r="9" fill="var(--acc)"/><circle class="ct2" cx="60" cy="60" r="3.6" fill="#fff"/></svg>`;
+  }
+  const wordmark = (anim) => `<span class="wm ${anim ? 'anim' : ''}">${[...'Cuerda'].map((c, i) => `<i style="--i:${i}">${c}</i>`).join('')}</span>`;
 
-  window.UI = { esc, icon, tutorSVG, TUTORS, chordSVG, fretboardSVG, tabStaffSVG, neckSVG, art, logo };
+  window.UI = { esc, icon, tutorSVG, TUTORS, chordSVG, fretboardSVG, tabStaffSVG, neckSVG, art, logo, wordmark };
 })();

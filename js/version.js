@@ -1,8 +1,15 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_VERSION = '1.2.2';
+window.CUERDA_VERSION = '1.3.0';
 window.CUERDA_CHANGES = [
+  ['1.3.0', 'Tu logo, tu IA y tu Spotify', [
+    'Nuevo logo: una flor hecha de cuerdas que vibran, con animación de apertura.',
+    'Conecta tu propia IA: Gemini, ChatGPT, Claude, OpenRouter, Groq, DeepSeek o Mistral (varias gratis).',
+    'Conecta tu propio Spotify desde la app publicada, con tu cuenta.',
+    'Tutores rediseñados: peinados completos y mejores animaciones.',
+    'Transiciones más suaves entre pantallas y pasos de cada lección.'
+  ]],
   ['1.2.2', 'Actualizaciones más confiables', [
     'Al tocar “Actualizar ahora”, la app descarga siempre la versión nueva completa.'
   ]],

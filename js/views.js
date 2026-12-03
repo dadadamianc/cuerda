@@ -28,7 +28,7 @@
     const live = app && app.id === 'spotify' && (A.IN_CLAUDE || A.spotifyPKCE());
     return `<div class="apps">${TS.APPS.map(a => `<button class="appc ${T.sources.includes(a.name) ? 'got' : ''}" data-app="${a.id}" aria-pressed="${musicSel === a.id}"><i style="background:${a.color}">${esc(a.name[0])}</i><span>${esc(a.name)}</span>${T.sources.includes(a.name) ? '<em>✓</em>' : ''}</button>`).join('')}</div>
       ${app ? `<div class="card appbox" style="--appc:${app.color}"><h3>${esc(app.name)}</h3>
-        ${live ? `<div class="row" style="margin:8px 0 12px"><button class="btn" data-act="sp-connect">${U.icon('music')} Conectar mi Spotify</button>${A.IN_CLAUDE && A.caps.spotify !== 'connected' ? `<span class="small mut">Si te pide permiso, acéptalo. Si aún no conectaste Spotify en Claude: Configuración → Conectores → Spotify (puede ser otra cuenta y otro correo).</span>` : ''}</div><p class="small mut">O también:</p>` : ''}
+        ${live ? `<div class="row" style="margin:8px 0 12px"><button class="btn" data-act="sp-connect">${U.icon('music')} Conectar mi Spotify</button>${!A.IN_CLAUDE && A.spId() ? '<button class="linkb" data-act="sp-setup">Usar otra app de Spotify</button>' : ''}${A.IN_CLAUDE && A.caps.spotify !== 'connected' ? `<span class="small mut">Si te pide permiso, acéptalo. Si aún no conectaste Spotify en Claude: Configuración → Conectores → Spotify (puede ser otra cuenta y otro correo).</span>` : ''}</div><p class="small mut">O también:</p>` : ''}
         <label class="lab" for="m-paste">Pega tu lista ${hint(app)}</label><textarea class="inp" id="m-paste" placeholder="${esc(app.how)}"></textarea>
         <div class="row" style="margin-top:8px"><button class="btn ${live ? 'ghost' : ''}" data-act="m-paste">Traer estas canciones</button>
         ${app.export ? `<label class="btn ghost" for="m-file">${U.icon('paste')} Subir archivo exportado</label><input type="file" id="m-file" class="hide" accept=".json,.csv,.txt" multiple>` : ''}</div>
@@ -87,11 +87,40 @@
     songBusy = false; T.artSongs = list.concat(T.artSongs || []).slice(0, 60); A.save(); refresh();
   }
 
+  /* ---------- Tu propia IA ---------- */
+  let aiSel = null, aiMsg = '';
+  function aiPanel() {
+    const c = window.MyAI && MyAI.get(), P = MyAI.P;
+    if (A.IN_CLAUDE) return `<div class="note">Estás dentro de Claude: aquí la IA de Claude ya viene incluida, no necesitas conectar nada. En tu enlace de Cuerda puedes conectar la IA que prefieras.</div>`;
+    const sel = aiSel || (c && c.provider) || 'gemini', p = P[sel];
+    return `${c ? `<div class="note okline">✓ Conectada: ${esc(P[c.provider].name)} · modelo ${esc(c.model)}</div>
+        ${c.models && c.models.length > 1 ? `<label class="lab" for="ai-model">Modelo</label><select class="inp" id="ai-model">${c.models.slice(0, 120).map(m => `<option ${m === c.model ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>` : ''}
+        <div class="row" style="margin-top:10px"><button class="btn ghost sm" data-act="ai-test">Probar</button><button class="btn ghost sm" data-act="ai-off">Desconectar</button></div><h4>Cambiar de IA</h4>` : ''}
+      <div class="aiprov">${Object.entries(P).map(([k, v]) => `<button data-aip="${k}" aria-pressed="${sel === k}"><span>${esc(v.name)}</span><small>${esc(v.how)}</small>${v.free ? '<span class="free">Tiene plan gratis</span>' : ''}</button>`).join('')}</div>
+      <div class="card" style="margin-top:12px;box-shadow:none"><h3>${esc(p.name)}</h3><ol class="steps-ol">${p.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+        <a class="btn soft sm" href="${p.get}" target="_blank" rel="noopener">Abrir ${esc(p.name)} para crear mi clave ↗</a>
+        <label class="lab" for="ai-key">Pega tu clave</label><input class="inp" id="ai-key" type="password" autocomplete="off" placeholder="Tu clave de ${esc(p.name)}">
+        <div class="row" style="margin-top:10px"><button class="btn" data-act="ai-connect">Conectar</button><span id="ai-msg" class="small">${aiMsg}</span></div>
+        <p class="tiny mut" style="margin-bottom:0">Tu clave se guarda solo en este dispositivo y va directo de tu navegador a ${esc(p.name)}. El uso y los costos dependen de tu plan con ${esc(p.name)}; Cuerda no cobra nada.</p></div>`;
+  }
+  function refreshAI() { const el = $('#aip'); if (el) el.innerHTML = aiPanel(); }
+  function spotifySetup() {
+    const red = A.spRedirect();
+    sheet(`<h2>Conecta tu propio Spotify</h2><p class="mut">Spotify solo deja conectar apps de forma personal: cada persona crea su “llave” gratis en Spotify y así entra con su propia cuenta. Toma unos 2 minutos y solo se hace una vez.</p>
+      <ol class="steps-ol"><li>Abre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify for Developers</a> e inicia sesión con tu Spotify.</li>
+      <li>Toca <b>Create app</b>. Nombre: <b>Cuerda</b>. Descripción: lo que quieras.</li>
+      <li>En <b>Redirect URIs</b> pega exactamente:<div class="row" style="margin:6px 0"><code class="note" style="margin:0;flex:1;overflow-wrap:anywhere">${esc(red)}</code><button class="btn ghost sm" data-copy="${esc(red)}">Copiar</button></div></li>
+      <li>Marca <b>Web API</b>, acepta los términos y guarda.</li><li>Copia el <b>Client ID</b> y pégalo aquí:</li></ol>
+      <input class="inp" id="sp-id" placeholder="Client ID de tu app de Spotify" autocomplete="off" value="${esc(localStorage.getItem('cuerda.spid') || '')}">
+      <button class="btn" data-act="sp-save" style="margin-top:10px">Conectar mi Spotify</button>
+      <p class="tiny mut">Spotify pide que la cuenta que crea la app tenga Premium. Si tu Spotify es gratis, usa “Pega tu lista” o sube tu historial de Spotify: funciona igual de bien.</p>`);
+  }
+
   /* ================= BIENVENIDA ================= */
   const OB = { step: 0, d: { name: '', user: '', gender: '', orient: '', hand: 'diestro', exp: '', aim: [], goal: 15 } };
   const GENDERS = ['Mujer', 'Hombre', 'Mujer trans', 'Hombre trans', 'No binario', 'Género fluido', 'Prefiero no decir', 'Otro'];
   const ORIENT = ['Heterosexual', 'Gay', 'Lesbiana', 'Bisexual', 'Pansexual', 'Asexual', 'Queer', 'Prefiero no decir'];
-  const N = 8;
+  const N = 9;
   function onboarding() {
     const d = OB.d, st = OB.step, s = S();
     const dots = `<div class="steps">${Array.from({ length: N }, (_, i) => `<i class="${i <= st ? 'on' : ''}"></i>`).join('')}</div>`;
@@ -119,10 +148,11 @@
         <label class="lab">Minutos al día <span class="mut small">(tu meta mínima)</span></label><div class="row">${[10, 15, 20, 30, 45, 60].map(g => chip('data-ob-goal', g, d.goal === g, g + ' min')).join('')}</div>
         ${nav('Continuar', !!d.exp)}`;
     else if (st === 6) body = `<h2>Conecta tu música</h2><p class="mut">Así aprendes con lo que de verdad escuchas. Puede ser una cuenta distinta a la de esta app. Conecta una o varias.</p><div id="mc">${musicConnect()}</div>${nav((s.taste.hist.top || []).length ? 'Continuar' : 'Continuar', true, (s.taste.hist.top || []).length ? '' : 'Saltar por ahora')}`;
-    else if (st === 7) body = `<h2>Tus gustos</h2><div id="tp">${tastePicker()}</div>${nav('¡Listo, empecemos!')}`;
-    const art = st === 4 ? U.tutorSVG(s.settings.tutor, 'cheer', 'tutor big') : U.tutorSVG(s.settings.tutor, st === 0 ? 'cheer' : 'happy', 'tutor big');
+    else if (st === 7) body = `<h2>Conecta tu IA <span class="mut small">(opcional)</span></h2><p class="mut">Con una IA, Cuerda prepara solas las canciones completas que pidas, te recomienda música y responde tus dudas. Elige la que quieras; varias tienen plan gratis.</p><div id="aip">${aiPanel()}</div>${nav(window.MyAI && MyAI.ready() || A.IN_CLAUDE ? 'Continuar' : 'Continuar', true, window.MyAI && MyAI.ready() || A.IN_CLAUDE ? '' : 'Ahora no')}`;
+    else if (st === 8) body = `<h2>Tus gustos</h2><div id="tp">${tastePicker()}</div>${nav('¡Listo, empecemos!')}`;
+    const art = st === 4 ? U.tutorSVG(s.settings.tutor, 'cheer', 'tutor big') : `<div class="brandart">${U.logo('logo', st === 0)}${U.wordmark(st === 0)}</div>`;
     root.innerHTML = `<main class="onb"><div class="art">${art}<div class="floaty">${['♪', '♫', '♬', '♩'].map((n, i) => `<span style="--i:${i}">${n}</span>`).join('')}</div></div><section class="form">${dots}${body}</section></main>`;
-    if (st === 7 && !(s.taste.artSongs || []).length) loadArtistSongs();
+    if (st === 8 && !(s.taste.artSongs || []).length) loadArtistSongs();
   }
   function gLogo() { return '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M22 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.6a4.8 4.8 0 0 1-2.1 3.1v2.6h3.4c2-1.8 3.1-4.5 3.1-7.5z"/><path fill="#34A853" d="M12 22c2.8 0 5.2-.9 6.9-2.5l-3.4-2.6c-.9.6-2.1 1-3.5 1-2.7 0-5-1.8-5.8-4.3H2.7v2.7A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.2 13.6a6 6 0 0 1 0-3.8V7.1H2.7a10 10 0 0 0 0 9.2z"/><path fill="#EA4335" d="M12 6c1.5 0 2.9.5 4 1.5l3-3A10 10 0 0 0 2.7 7.1l3.5 2.7C7 7.8 9.3 6 12 6z"/></svg>'; }
   function obCollect() { const d = OB.d; ['name', 'user'].forEach(k => { const e = $('#ob-' + k); if (e) d[k] = e.value; }); }
@@ -216,6 +246,7 @@
   }
   function viewSongs() {
     shell('canciones', `<h1>Canciones</h1><p class="mut">Escribe cualquier canción y la preparo sola: acordes, capo y rasgueo para tu nivel. Luego se juega como un videojuego.</p>
+      ${!A.hasAI() ? `<div class="note">Para que prepare sola cualquier canción completa, <a href="#perfil-ia">conecta tu IA</a> (Gemini, ChatGPT, Claude y otras; varias son gratis). Mientras tanto puedes tocar las canciones incluidas.</div>` : ''}
       <div class="search"><span>${U.icon('music')}</span><input id="sq" class="inp" value="${esc(searchQ)}" placeholder="Busca una canción o un artista…" autocomplete="off"><button class="btn sm" data-act="go-search">Tocar</button><div class="sugg" id="sugg"></div></div>
       ${(S().mySongs || []).length ? shelf('Preparadas para ti', 'Ya las tienes listas', S().mySongs.slice().reverse().map(s => tile(s.t, s.a))) : ''}
       <div class="shelves">${shelves(18)}</div>
@@ -230,7 +261,7 @@
   }
   function noAI(t, a, failed) {
     const q = encodeURIComponent((t + ' ' + (a || '')).trim());
-    sheet(`<h2>${failed ? 'No estoy seguro de esta canción' : 'Busquemos los acordes'}</h2><p class="mut">${failed ? 'No quiero enseñarte acordes equivocados de “' + esc(t) + '”.' : 'En esta copia no tengo el asistente de IA para prepararla sola.'} Abre una de estas páginas, copia los acordes y pégalos aquí: la convierto en juego.</p>
+    sheet(`<h2>${failed ? 'No estoy seguro de esta canción' : 'Busquemos los acordes'}</h2><p class="mut">${failed ? 'No quiero enseñarte acordes equivocados de “' + esc(t) + '”.' : 'Conecta tu IA en <a href="#perfil-ia" data-act="sheet-x">Perfil → Mi IA</a> y la preparo sola, completa.'} También puedes abrir una de estas páginas, copia los acordes y pégalos aquí: la convierto en juego.</p>
       <p><a href="https://www.cifraclub.com/?q=${q}" target="_blank" rel="noopener">Cifra Club</a> · <a href="https://www.lacuerda.net/busca.php?req=${q}" target="_blank" rel="noopener">LaCuerda.net</a> · <a href="https://www.ultimate-guitar.com/search.php?search_type=title&value=${q}" target="_blank" rel="noopener">Ultimate Guitar</a></p>
       <input class="inp" id="ps-t" value="${esc(t || '')}" placeholder="Canción"><input class="inp" id="ps-a" value="${esc(a || '')}" placeholder="Artista" style="margin-top:8px"><textarea class="inp" id="ps-x" style="margin-top:8px" placeholder="[Verso]&#10;G       D        Em      C"></textarea><button class="btn" data-act="paste-save" style="margin-top:10px">Crear juego</button>`);
   }
@@ -285,8 +316,9 @@
     const s = S(), p = s.profile;
     shell('perfil', `<h1>${esc(p.name)} ${p.user ? `<span class="mut handle">${esc(p.user.startsWith('@') ? p.user : '@' + p.user)}</span>` : ''}</h1>
       <p class="mut">${A.caps.cloud ? 'Tu progreso se guarda en ' + esc(A.caps.cloud) + '.' : 'Tu progreso se guarda en este dispositivo.'}</p>
-      <div class="tabs">${[['musica', 'Mi música'], ['tutor', 'Tutor'], ['diseno', 'Diseño'], ['cuenta', 'Cuenta y ajustes'], ['novedades', 'Novedades']].map(x => `<a class="chip" href="#perfil-${x[0]}" aria-pressed="${(sub || 'musica') === x[0]}">${x[1]}</a>`).join('')}</div>
+      <div class="tabs">${[['musica', 'Mi música'], ['ia', 'Mi IA'], ['tutor', 'Tutor'], ['diseno', 'Diseño'], ['cuenta', 'Cuenta y ajustes'], ['novedades', 'Novedades']].map(x => `<a class="chip" href="#perfil-${x[0]}" aria-pressed="${(sub || 'musica') === x[0]}">${x[1]}</a>`).join('')}</div>
       ${(sub || 'musica') === 'musica' ? `<section class="card"><h2>Conecta tu música</h2><p class="small mut">Trae lo que escuchas desde cualquier app. Puede ser otra cuenta y otro correo distintos a los de Cuerda.</p><div id="mc">${musicConnect()}</div></section><section class="card" style="margin-top:16px"><div id="tp">${tastePicker()}</div></section>` : ''}
+      ${sub === 'ia' ? `<section class="card"><h2>Tu propia IA</h2><p class="mut">Conecta la IA que prefieras para que Cuerda prepare canciones completas, te recomiende música y responda tus preguntas.</p><div id="aip">${aiPanel()}</div></section>` : ''}
       ${sub === 'tutor' ? `<section class="card"><h2>Tu tutor</h2>${tutorGallery(s.settings.tutor)}<label class="switch">Voz del tutor<input type="checkbox" id="set-voice" ${s.settings.voice ? 'checked' : ''}></label><label class="lab" for="set-rate">Velocidad de la voz</label><input type="range" id="set-rate" min="0.7" max="1.3" step="0.05" value="${s.settings.rate}"></section>` : ''}
       ${sub === 'diseno' ? `<section class="card"><h2>Tu paleta</h2>${themeGallery(s.settings.skin, TH.suggest(p.gender, p.orient))}</section>` : ''}
       ${sub === 'novedades' ? `<p class="mut">Cuerda usa números de versión así: 2.0.0 es un cambio total, 1.3.0 trae funciones nuevas y 1.2.1 arregla detalles.</p>${changesHTML()}<p class="small"><a href="#fuentes">Fuentes y metodología del curso</a></p>` : ''}
@@ -416,8 +448,17 @@
 
   /* ================= RUTAS Y EVENTOS ================= */
   function refresh() { const mc = $('#mc'); if (mc) mc.innerHTML = musicConnect(); const tp = $('#tp'); if (tp) { const q = $('#t-q'), had = q && document.activeElement === q, pos = q && q.selectionStart; tp.innerHTML = tastePicker(); if (had) { const n = $('#t-q'); n.focus(); n.setSelectionRange(pos, pos); } } }
+  let splashed = false;
+  function splash() {
+    if (splashed) return; splashed = true;
+    const el = document.createElement('div'); el.id = 'splash'; el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = `${U.logo('logo', true)}${U.wordmark(true)}<p>Aprende guitarra con tu música</p>`;
+    document.body.appendChild(el);
+    const go = () => { el.classList.add('out'); setTimeout(() => el.remove(), 600); };
+    el.onclick = go; setTimeout(go, matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 2100);
+  }
   function render() {
-    TH.apply(S().settings.skin);
+    TH.apply(S().settings.skin); splash();
     if (window.Player && window.Player.active) return;
     if (!S().profile || !S().profile.name) { onboarding(); fab(); return; }
     const [view, sub] = (location.hash || '#inicio').slice(1).split('-');
@@ -460,8 +501,15 @@
     if (ds.goal) { S().profile.goal = +ds.goal; A.save(); viewProfile('cuenta'); return; }
     if (ds.voice !== undefined) { A.Voice.toggle(); return; }
     if (ds.ask) { ask(ds.ask); return; }
+    if (ds.aip) { aiSel = ds.aip; aiMsg = ''; refreshAI(); return; }
+    if (ds.copy) { try { await navigator.clipboard.writeText(ds.copy); A.toast('Copiado'); } catch (err) { A.toast('Selecciona el texto y cópialo.'); } return; }
     switch (ds.act) {
       case 'sp-connect': case 'm-paste': return musicAction(ds.act, b);
+      case 'ai-connect': { const k = ($('#ai-key').value || '').trim(); if (k.length < 10) { aiMsg = '<span class="badline">Pega tu clave completa.</span>'; return refreshAI(); } const sel = aiSel || (MyAI.get() && MyAI.get().provider) || 'gemini'; b.disabled = true; b.textContent = 'Conectando…'; try { await MyAI.connect(sel, k); aiMsg = ''; A.toast('¡Listo! Tu IA quedó conectada.'); A.refreshRecs(true); } catch (err) { aiMsg = '<span class="badline">No pude conectar: revisa la clave' + (String(err.message).includes('Failed to fetch') ? ' (o este proveedor no permite conexiones desde el navegador; prueba Gemini u OpenRouter)' : '') + '.</span>'; } return refreshAI(); }
+      case 'ai-off': MyAI.set(null); aiSel = null; A.toast('IA desconectada de este dispositivo.'); return refreshAI();
+      case 'ai-test': { b.disabled = true; try { const r = await MyAI.ask('Saluda en una frase corta a un estudiante de guitarra.', false); A.toast(r ? '✓ ' + r.slice(0, 120) : 'No respondió.', 4500); } catch (err) { A.toast('No respondió: ' + err.message, 4500); } b.disabled = false; return; }
+      case 'sp-setup': return spotifySetup();
+      case 'sp-save': { const id = ($('#sp-id').value || '').trim(); if (!/^[a-f0-9]{32}$/i.test(id)) return A.toast('Ese no parece un Client ID (son 32 letras y números).'); try { localStorage.setItem('cuerda.spid', id); } catch (err) { } closeSheet(); return A.spotifyLogin(); }
       case 'more-songs': S().taste.artSongs = []; return loadArtistSongs();
       case 'go-search': { const q = ($('#sq') && $('#sq').value.trim()) || searchQ.trim(); if (!q) return A.toast('Escribe una canción o un artista.'); const p = q.split(/\s+[-–—]\s+/); return A.playAny(p[0], p[1] || ''); }
       case 'paste-open': return noAI('', '');
@@ -479,6 +527,7 @@
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'set-rate') { S().settings.rate = +t.value; A.save(); }
+    if (t.id === 'ai-model') { const c = MyAI.get(); c.model = t.value; MyAI.set(c); A.toast('Modelo cambiado.'); }
     if (t.id === 'set-sens') { S().settings.sens = +t.value; M.Ear.sens = +t.value; A.save(); }
     if (t.id === 't-q') { tasteQ = t.value; refresh(); }
     if (t.id === 'ob-name') { const nb = $('[data-ob=next]'); if (nb) nb.disabled = !t.value.trim(); }
@@ -487,5 +536,5 @@
   document.addEventListener('change', e => { if (e.target.id === 'set-voice') { S().settings.voice = e.target.checked; if (!e.target.checked) A.hush(); A.save(); } if (e.target.id === 'm-file' && e.target.files.length) musicFiles([...e.target.files]); });
   document.addEventListener('submit', e => { if (e.target.id === 'askf') { e.preventDefault(); const q = $('#ask').value.trim(); if (q) { $('#ask').value = ''; ask(q); } } });
 
-  window.Views = { render, noAI, fab };
+  window.Views = { render, noAI, fab, spotifySetup };
 }
