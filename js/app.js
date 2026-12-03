@@ -1,0 +1,279 @@
+/* Cuerda · núcleo: estado, cuentas, voz, progreso, IA y tu música */
+'use strict';
+{
+  const C = window.Course, M = window.Music, U = window.UI, TH = window.Themes, TS = window.Taste, esc = U.esc;
+  const CONFIG = window.CUERDA_CONFIG || {};
+  const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const caps = {};
+  const today = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const KEY = 'cuerda.v1';
+  const fresh = () => ({ v: 2, profile: null, prog: { done: {}, start: 0, xp: 0, days: {}, secs: {}, best: {}, changes: {}, ear: { ok: 0, n: 0 } },
+    settings: { voice: true, rate: 1, tutor: 'lia', skin: 'algodon', sens: 1, tuning: 'Estándar (Mi La Re Sol Si Mi)' },
+    taste: { genres: [], artists: [], wish: [], hist: { top: [], recent: [], artists: [] }, sources: [], recs: null, artSongs: [] }, mySongs: [], updatedAt: 0 });
+  let S = fresh();
+  const norm = d => { const f = fresh(); const s = Object.assign(f, d); s.taste = Object.assign(fresh().taste, d.taste || {}); s.settings = Object.assign(f.settings, d.settings || {}); if (!TH.T[s.settings.skin]) s.settings.skin = 'algodon'; if (!U.TUTORS[s.settings.tutor]) s.settings.tutor = 'lia'; return s; };
+  try { const raw = localStorage.getItem(KEY); if (raw) S = norm(JSON.parse(raw)); } catch (e) { }
+
+  /* ---------- Guardado ---------- */
+  const Store = {
+    remote: null, writing: false, pending: false, timer: null,
+    saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } },
+    save() { S.updatedAt = Date.now(); Store.saveLocal(); clearTimeout(Store.timer); Store.timer = setTimeout(Store.flush, 1500); },
+    async flush() {
+      if (!Store.remote) return; if (Store.writing) { Store.pending = true; return; }
+      Store.writing = true; try { await Store.remote.set(JSON.parse(JSON.stringify(S))); } catch (e) { console.warn('nube', e); }
+      Store.writing = false; if (Store.pending) { Store.pending = false; Store.flush(); }
+    },
+    adopt(d) { if (d && d.updatedAt > (S.updatedAt || 0)) { S = norm(d); Store.saveLocal(); return true; } return false; }
+  };
+  async function initClaude() {
+    if (!IN_CLAUDE) return;
+    const [db, user, tts, dict, sample] = await Promise.all(['db', 'user', 'tts', 'dictation', 'sample'].map(n => window.claude.use(n).catch(() => null)));
+    caps.tts = tts; caps.dict = dict; caps.sample = sample;
+    if (caps.tts) caps.tts.onState(({ state }) => talking(state === 'speaking'));
+    if (db && user) {
+      try {
+        const id = await user.id();
+        if (id) {
+          const ref = db.doc('data/users/' + id + '/state'); Store.remote = { set: d => ref.set(d) }; caps.cloud = 'tu cuenta de Claude';
+          const snap = await Promise.race([ref.get(), new Promise(r => setTimeout(() => r(null), 10000))]);
+          if (snap && snap.exists) Store.adopt(snap.data()); else if (S.profile) Store.flush();
+        }
+      } catch (e) { console.warn(e); }
+    }
+    caps.spotify = await TS.Spotify.status();
+    render();
+  }
+  const FB = {
+    async init() {
+      if (IN_CLAUDE || !CONFIG.firebase || !CONFIG.firebase.apiKey) return;
+      const v = '10.12.2', load = n => new Promise((res, rej) => { const s = document.createElement('script'); s.src = `https://www.gstatic.com/firebasejs/${v}/${n}.js`; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+      try { for (const n of ['firebase-app-compat', 'firebase-auth-compat', 'firebase-firestore-compat']) await load(n); } catch (e) { return; }
+      firebase.initializeApp(CONFIG.firebase); FB.auth = firebase.auth(); FB.db = firebase.firestore(); FB.ready = true;
+      FB.auth.onAuthStateChanged(async u => {
+        FB.user = u; if (!u) { Store.remote = null; return; }
+        const ref = FB.db.collection('cuerda_users').doc(u.uid); Store.remote = { set: d => ref.set(d) }; caps.cloud = u.email || 'Google';
+        try { const snap = await ref.get(); if (snap.exists) Store.adopt(snap.data()); else Store.flush(); } catch (e) { }
+        render();
+      });
+    },
+    google() { return FB.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); },
+    async email(m, p) { try { return await FB.auth.signInWithEmailAndPassword(m, p); } catch (e) { return FB.auth.createUserWithEmailAndPassword(m, p); } },
+    out() { return FB.auth && FB.auth.signOut(); }
+  };
+  async function ai(prompt, json, tier = 'default') {
+    if (caps.sample) { try { return json ? await caps.sample.json(prompt, { modelTier: tier }) : (await caps.sample(prompt, { modelTier: tier })).text; } catch (e) { if (e && e.code === 'not_granted') caps.sample = null; return null; } }
+    if (CONFIG.aiEndpoint) { try { const r = await fetch(CONFIG.aiEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, json }) }).then(r => r.json()); return json ? (typeof r.text === 'string' ? JSON.parse(r.text.replace(/^```json|```$/g, '')) : r.json) : r.text; } catch (e) { return null; } }
+    return null;
+  }
+  const hasAI = () => !!(caps.sample || CONFIG.aiEndpoint);
+
+  /* ---------- Voz ---------- */
+  const tutor = () => U.TUTORS[S.settings.tutor] || U.TUTORS.lia;
+  function talking(on) { $$('.tutor').forEach(t => t.classList.toggle('talk', on)); }
+  const plain = h => String(h).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  function pickVoice(t = tutor()) {
+    if (!window.speechSynthesis) return null;
+    const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang));
+    const fem = /(paulina|monica|mónica|helena|sabina|lucia|lucía|elvira|dalia|salome|salomé|camila|valentina|francisca|female|mujer|laura|marisol|elena|ximena|paloma|google español de estados)/i;
+    const mas = /(jorge|diego|pablo|alvaro|álvaro|juan|carlos|raul|raúl|gonzalo|tomas|tomás|lorenzo|male|hombre|andrés|andres|jorge|alex)/i;
+    const want = t.g === 'm' ? mas : t.g === 'f' ? fem : null, lang = t.lang.toLowerCase();
+    const same = v => v.lang.toLowerCase().replace('_', '-') === lang;
+    const latam = v => /es-(mx|co|ar|cl|pe|us|419|ve|uy|ec|bo|py|cr|do|pr|gt|hn|ni|pa|sv|cu)/i.test(v.lang.replace('_', '-'));
+    return (want && vs.find(v => same(v) && want.test(v.name))) || vs.find(same) || (want && vs.find(v => latam(v) && want.test(v.name))) || vs.find(latam) || vs[0] || null;
+  }
+  if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { };
+  function speak(html, tid) {
+    const text = plain(html); if (!text || !S.settings.voice) return;
+    const t = U.TUTORS[tid] || tutor();
+    if (caps.tts) { caps.tts.speak(text.slice(0, 1900), { language: t.lang, voice: t.voice, rate: S.settings.rate * t.rate }).catch(e => { if (e && e.code === 'not_granted') caps.tts = null; talking(false); }); return; }
+    if (!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text), v = pickVoice(t);
+    if (v) u.voice = v; u.lang = v ? v.lang : t.lang; u.rate = S.settings.rate * t.rate; u.pitch = t.pitch;
+    u.onstart = () => talking(true); u.onend = u.onerror = () => talking(false);
+    speechSynthesis.speak(u);
+  }
+  function hush() { try { if (caps.tts) caps.tts.stop(); if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { } talking(false); }
+  const coach = (html, mood = 'happy', big) => `<div class="coach">${U.tutorSVG(S.settings.tutor, mood, big ? 'tutor big' : 'tutor')}<div class="bubble" aria-live="polite">${html}</div></div>`;
+  function say(html, mood) {
+    const b = $('.player .coach .bubble') || $('.coach .bubble'); if (b) b.innerHTML = html;
+    if (mood) { const t = b && b.parentElement.querySelector('.tutor'); if (t) t.outerHTML = U.tutorSVG(S.settings.tutor, mood); }
+    speak(html);
+  }
+  const cheerWord = () => pick(tutor().ok);
+
+  /* ---------- Comandos de voz ---------- */
+  const Voice = {
+    on: false, rec: null, handler: null,
+    supported() { return !!(caps.dict || window.SpeechRecognition || window.webkitSpeechRecognition); },
+    toggle() { Voice.on ? Voice.stop() : Voice.start(); },
+    start() {
+      const onText = txt => { if (Voice.handler) Voice.handler(txt.toLowerCase()); toast('🎙 “' + txt + '”'); };
+      if (caps.dict) { caps.dict.onFinal(({ text }) => onText(text)); caps.dict.onState(({ state }) => { Voice.on = state === 'listening'; paintVoice(); }); caps.dict.start().catch(() => { Voice.on = false; paintVoice(); }); Voice.on = true; paintVoice(); return; }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast('Tu navegador no reconoce voz. Prueba en Chrome.');
+      Voice.rec = new SR(); Voice.rec.lang = tutor().lang; Voice.rec.continuous = true;
+      Voice.rec.onresult = e => onText(e.results[e.results.length - 1][0].transcript.trim());
+      Voice.rec.onend = () => { if (Voice.on) try { Voice.rec.start(); } catch (e) { } };
+      try { Voice.rec.start(); Voice.on = true; } catch (e) { } paintVoice();
+    },
+    stop() { Voice.on = false; try { caps.dict ? caps.dict.stop() : Voice.rec && Voice.rec.stop(); } catch (e) { } paintVoice(); }
+  };
+  function paintVoice() { $$('[data-voice]').forEach(b => { b.classList.toggle('on', Voice.on); b.setAttribute('aria-pressed', Voice.on); }); }
+
+  /* ---------- Progreso ---------- */
+  const LES = C.LESSONS;
+  const curIndex = () => { for (let i = S.prog.start || 0; i < LES.length; i++) if (!S.prog.done[LES[i].id]) return i; return LES.length; };
+  const lessonState = l => { const i = LES.indexOf(l), c = curIndex(); return S.prog.done[l.id] ? 'done' : i === c ? 'cur' : i < (S.prog.start || 0) ? 'skip' : i < c ? 'done' : 'lock'; };
+  const dayRec = (d = today()) => (S.prog.days[d] = S.prog.days[d] || { les: 0, xp: 0 });
+  const goalMin = () => (S.profile && S.profile.goal) || 15;
+  const minsToday = () => Math.floor((S.prog.secs[today()] || 0) / 60);
+  const dayMet = d => { const r = S.prog.days[d]; return !!r && (r.les > 0 || ((S.prog.secs[d] || 0) / 60) >= goalMin()); };
+  function streak() { let n = 0; const d = new Date(); if (!dayMet(today(d))) d.setDate(d.getDate() - 1); while (dayMet(today(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
+  const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+  function addXP(n, skill) { S.prog.xp += n; dayRec().xp += n; if (skill) { S.prog.skill = S.prog.skill || {}; S.prog.skill[skill] = (S.prog.skill[skill] || 0) + n; } Store.save(); }
+  function completeLesson(l, heard) { const first = !S.prog.done[l.id], before = dayMet(today()); const plays = l.steps.some(x => ['chord', 'notes', 'changes', 'strum', 'song', 'tune'].includes(x.k)); const xp = !plays || heard ? (first ? 50 : 15) : 10; S.prog.done[l.id] = { d: today(), t: Date.now() }; dayRec().les++; addXP(xp, l.skill); return { first, xp, plays, heard, newGoal: !before && dayMet(today()) }; }
+  let practicing = 0;
+  setInterval(() => { if (practicing > 0 && document.visibilityState === 'visible') { const d = today(); S.prog.secs[d] = (S.prog.secs[d] || 0) + 5; if (S.prog.secs[d] % 60 === 0) Store.save(); } }, 5000);
+  const track = on => { practicing = Math.max(0, practicing + (on ? 1 : -1)); if (!on) Store.save(); };
+  function toast(t, ms = 2800) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), ms); }
+  function confetti() {
+    const box = document.createElement('div'); box.className = 'confetti'; const cols = ['var(--pri)', 'var(--sec)', 'var(--acc)', '#ffd166', '#4fd18b'];
+    box.innerHTML = Array.from({ length: 70 }, (_, i) => i % 5 === 0 ? `<b style="left:${Math.random() * 100}%;color:${cols[i % 5]};animation-delay:${Math.random() * 0.7}s">${pick(['♪', '♫', '♬'])}</b>` : `<i style="left:${Math.random() * 100}%;background:${cols[i % 5]};animation-delay:${Math.random() * 0.7}s"></i>`).join('');
+    document.body.appendChild(box); setTimeout(() => box.remove(), 3600);
+  }
+  async function ensureMic(quiet) {
+    if (M.Ear.on) return true;
+    const ok = await M.Ear.start();
+    if (!ok) { if (!quiet) toast(IN_CLAUDE ? 'Dentro de Claude el navegador bloquea el micrófono. En tu versión publicada sí te escucho; por ahora usa “Lo logré”.' : 'No pude usar el micrófono. Revisa el permiso del navegador.', 5000); return false; }
+    M.Ear.sens = S.settings.sens || 1;
+    if (!S.settings.gate) { toast('Silencio un momento: estoy midiendo el ruido de tu cuarto…', 2000); S.settings.gate = await M.Ear.calibrate(1800); Store.save(); } else M.Ear.gate = S.settings.gate;
+    return true;
+  }
+
+  /* ---------- Tu música: importar, gustos y recomendaciones ---------- */
+  async function aiExtract(txt) {
+    const j = await ai(`Este texto se copió de una app de música (playlist, biblioteca o historial). Extrae las canciones. Devuelve SOLO JSON: [{"t":"título","a":"artista"}]. Ignora duraciones, álbumes, botones y textos de la interfaz. Máximo 80.\n\n${txt.slice(0, 7000)}`, true, 'quick');
+    return Array.isArray(j) ? j.filter(x => x && x.t).map(x => ({ t: TS.clean(x.t), a: TS.clean(x.a || ''), when: '', ms: 0 })) : null;
+  }
+  async function absorb(plays, source) {
+    if (!plays || !plays.length) return toast('No encontré canciones ahí. Prueba con otro archivo o copia la lista otra vez.', 4000);
+    const prev = (S.taste.hist.top || []).map(x => Object.assign({}, x, { when: x.last }));
+    const sum = TS.summarize(prev.flatMap(x => Array.from({ length: Math.min(x.n || 1, 30) }, () => x)).concat(plays));
+    S.taste.hist = sum;
+    S.taste.artists = [...new Set(sum.artists.slice(0, 12).concat(S.taste.artists))].slice(0, 40);
+    let gs = TS.guessGenres(sum.artists);
+    if (hasAI()) { const j = await ai(`Clasifica a estos artistas en géneros. Usa SOLO nombres de esta lista: ${TS.GENRES.join(' | ')}. Devuelve SOLO JSON: un arreglo con los géneros ordenados del más al menos escuchado (máximo 8). Artistas: ${sum.artists.slice(0, 30).join(', ')}`, true, 'quick'); if (Array.isArray(j)) gs = j.filter(g => TS.GENRES.includes(g)).concat(gs); }
+    S.taste.genres = [...new Set(gs.slice(0, 8).concat(S.taste.genres))];
+    if (!S.taste.sources.includes(source)) S.taste.sources.push(source);
+    S.taste.recs = null; Store.save();
+    toast(`¡Listo! Traje ${plural(plays.length, 'canción', 'canciones')} y ${plural(sum.artists.length, 'artista', 'artistas')} de ${source}.`, 4000);
+    return sum;
+  }
+  async function songsForArtists(artists) {
+    const j = await ai(`Sugiere canciones POPULARES de estos artistas que se puedan tocar en guitarra acústica (de fáciles a medias): ${artists.slice(0, 12).join(', ')}. 2 o 3 por artista. Devuelve SOLO JSON: [{"t":"título exacto","a":"artista"}].`, true, 'quick');
+    return Array.isArray(j) ? j.filter(x => x && x.t && x.a).slice(0, 36) : [];
+  }
+  const tasteKey = () => [S.taste.genres.join(','), S.taste.artists.slice(0, 10).join(','), (S.taste.hist.top || []).slice(0, 5).map(x => x.t).join(',')].join('|');
+  let recBusy = false;
+  async function refreshRecs(force) {
+    if (recBusy || !hasAI()) return; const k = tasteKey();
+    if (!force && S.taste.recs && S.taste.recs.key === k && Date.now() - S.taste.recs.at < 3 * 864e5) return;
+    recBusy = true;
+    const lvl = LES[Math.min(curIndex(), LES.length - 1)].lvl;
+    const j = await ai(`Eres el recomendador de una app para aprender guitarra acústica. Perfil musical: géneros ${S.taste.genres.join(', ') || 'variados'}; artistas ${S.taste.artists.slice(0, 15).join(', ') || 'no indicados'}; más escuchadas: ${(S.taste.hist.top || []).slice(0, 10).map(x => x.t + ' - ' + x.a).join('; ') || 'sin datos'}. Nivel ${lvl}/10. Recomienda 24 canciones reales que esta persona disfrutaría tocar en guitarra: mezcla sus artistas, artistas parecidos y algunos géneros cercanos para ampliar sus gustos. Devuelve SOLO JSON: [{"t":"título","a":"artista","why":"razón de 3-6 palabras en español","d":1-5 dificultad}].`, true);
+    recBusy = false;
+    if (Array.isArray(j)) { S.taste.recs = { key: k, at: Date.now(), list: j.filter(x => x && x.t && x.a).slice(0, 24) }; Store.save(); if (!window.Player || !window.Player.active) render(); }
+  }
+
+  /* ---------- Canciones ---------- */
+  const allSongs = () => C.SONGS.concat(S.mySongs || []);
+  const songById = id => allSongs().find(s => s.id === id);
+  const low = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, '').trim();
+  const findSong = (t, a) => { const m = allSongs().filter(s => low(s.t) === low(t) && (!a || !s.a || low(s.a).includes(low(a).split(' ')[0]) || low(a).includes(low(s.a).split(' ')[0]))); return m.find(x => x.full) || m[0]; };
+  function songScore(s) {
+    let sc = 0; const g = S.taste.genres.map(low).join(' '), a = S.taste.artists.map(low);
+    s.g.forEach(x => { if (g.includes(low(x))) sc += 3; });
+    if (a.some(x => x && low(s.a).includes(x))) sc += 6; if (s.mine) sc += 5;
+    const lvl = LES[Math.min(curIndex(), LES.length - 1)].lvl; if (s.lvl <= lvl) sc += 2; if (s.lvl > lvl + 1) sc -= 3;
+    return sc;
+  }
+  // Prepara la canción COMPLETA: todas sus secciones en orden, repeticiones, rasgueo por sección y duración real
+  async function aiSong(t, a, base) {
+    const lvl = LES[Math.min(curIndex(), LES.length - 1)].lvl;
+    const hint = base ? ` Progresión de referencia ya conocida: ${base.sec.map(x => x[0] + ': ' + x[1]).join(' | ')}.` : '';
+    const j = await ai(`Eres un arreglista de guitarra acústica. Prepara la canción COMPLETA "${t}"${a ? ' de ' + a : ''} para que un estudiante de nivel ${lvl}/10 la toque de principio a fin, siguiendo la grabación original.${hint}
+NO escribas letra. Devuelve SOLO JSON con esta forma:
+{"t":"título","a":"artista","key":"tonalidad real","bpm":número,"bpb":4,"dur":"m:ss duración de la grabación",
+"secs":{"Intro":{"bars":"G D Em C","strum":"D.D.D.D.","feel":"suave, solo rasgueos largos"},"Verso":{...},"Pre-coro":{...},"Coro":{...},"Puente":{...},"Outro":{...}},
+"form":["Intro","Verso","Pre-coro","Coro","Verso","Pre-coro","Coro","Puente","Coro","Coro","Outro"],
+"g":["género"],"tip":"consejo corto en español"}
+Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, para que la suma de compases dure lo mismo que la grabación (compases ≈ duración en segundos × bpm ÷ 60 ÷ bpb). En "bars" cada palabra es UN compás con un acorde en notación inglesa (G, Am, F#m, Bb, D/F#); usa "G:2 D:2" si hay dos acordes en un compás. Usa los acordes reales de la grabación (la app calcula el capo). "strum" son 8 corcheas con D (abajo), U (arriba), X (golpe apagado) y . (silencio); cambia el rasgueo y "feel" según la energía de cada sección (verso suave, coro fuerte, etc.). Si no conoces la canción con seguridad devuelve {"error":"no la conozco"}.`, true, 'default');
+    if (!j || j.error || !j.secs || !Array.isArray(j.form)) return null;
+    const bpb = +j.bpb === 3 ? 3 : +j.bpb === 6 ? 6 : 4, pat = x => /^[DUX.]{6,12}$/.test(x || '') ? x : 'D.DU.UDU';
+    const secs = {};
+    Object.entries(j.secs).forEach(([n, v]) => { if (!v || typeof v.bars !== 'string') return; const bars = v.bars.split(/\s+/).filter(x => M.parseChord(x.split(':')[0])).join(' '); if (bars) secs[n] = [n.slice(0, 24), bars, pat(v.strum), String(v.feel || '').slice(0, 80)]; });
+    const sec = j.form.filter(n => secs[n]).slice(0, 40).map(n => secs[n]);
+    if (!sec.length) return null;
+    return { id: 'u' + Date.now(), mine: true, ai: true, full: true, t: String(j.t || t).slice(0, 80), a: String(j.a || a || '').slice(0, 60), g: (Array.isArray(j.g) ? j.g : ['Mis canciones']).map(String).slice(0, 3), lvl, bpm: Math.min(200, Math.max(40, +j.bpm || 90)), bpb, strum: sec[0][2], key: String(j.key || ''), dur: String(j.dur || ''), tip: String(j.tip || '').slice(0, 200), sec };
+  }
+  // Abre cualquier canción: si no la tengo, la preparo automáticamente
+  async function playAny(t, a, forceShort) {
+    const have = findSong(t, a);
+    if (have && (have.full || !hasAI() || forceShort)) { hush(); window.Player.song(have); return; }
+    if (!hasAI()) return window.Views.noAI(t, a);
+    const box = document.createElement('div'); box.className = 'prep';
+    box.innerHTML = `<div class="card">${U.tutorSVG(S.settings.tutor, 'think', 'tutor big')}<h2>Preparando “${esc(have ? have.t : t)}” completa</h2><p class="mut">Estoy sacando todas sus partes en orden: intro, versos, coros, puente y final, con el rasgueo de cada una y el capo para tu nivel.</p><div class="bar"><i class="indet"></i></div>${have ? '<button class="btn ghost sm" data-act="prep-short">Tocar ya la versión corta</button>' : ''}</div>`;
+    document.body.appendChild(box); speak(`Dame un momentico, estoy preparando ${have ? have.t : t} completa.`);
+    let cancelled = false; const sb = box.querySelector('[data-act=prep-short]'); if (sb) sb.onclick = () => { cancelled = true; box.remove(); window.Player.song(have); };
+    const s = await aiSong(have ? have.t : t, have ? have.a : a, have);
+    if (cancelled) { if (s) { S.mySongs = (S.mySongs || []).concat(s); Store.save(); } return; }
+    box.remove();
+    if (!s) return have ? window.Player.song(have) : window.Views.noAI(t, a, true);
+    S.mySongs = (S.mySongs || []).filter(x => !(low(x.t) === low(s.t) && x.full)).concat(s); Store.save(); window.Player.song(s);
+  }
+  function parseSheet(txt) {
+    const RE = /^[A-G][#b]?(m|maj7|maj9|M7|m7|m9|m6|7|9|11|13|6|5|sus2|sus4|sus|dim|dim7|aug|add9|add2|7sus4|m7b5|madd9|6\/9)?(\([^)]*\))?(\/[A-G][#b]?)?$/;
+    const sec = []; let cur = null;
+    txt.split('\n').forEach(line => {
+      const head = /^\s*\[([^\]]+)\]|^\s*(intro|verso|estrofa|coro|puente|pre-?coro|outro|final|verse|chorus|bridge|solo)\s*:?\s*$/i.exec(line);
+      if (head) { cur = [(head[1] || head[2]).trim(), []]; sec.push(cur); return; }
+      const toks = line.replace(/[|]/g, ' ').trim().split(/\s+/).filter(Boolean); if (!toks.length) return;
+      const ch = toks.filter(t => RE.test(t)); if (ch.length / toks.length >= 0.7) { if (!cur) { cur = ['Canción', []]; sec.push(cur); } cur[1].push(...ch); }
+    });
+    return sec.filter(s => s[1].length).map(s => [s[0], s[1].slice(0, 64).join(' ')]);
+  }
+
+  /* ---------- Spotify en tu propia publicación (PKCE) ---------- */
+  const spotifyPKCE = () => !IN_CLAUDE && !!CONFIG.spotifyClientId;
+  const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  async function spotifyLogin() {
+    const v = b64url(crypto.getRandomValues(new Uint8Array(48))), ch = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
+    sessionStorage.setItem('sp_v', v); sessionStorage.setItem('sp_back', location.hash || '#inicio');
+    const q = new URLSearchParams({ client_id: CONFIG.spotifyClientId, response_type: 'code', redirect_uri: CONFIG.spotifyRedirect || (location.origin + location.pathname), scope: 'user-top-read user-read-recently-played playlist-read-private user-library-read', code_challenge_method: 'S256', code_challenge: ch });
+    location.href = 'https://accounts.spotify.com/authorize?' + q;
+  }
+  async function spotifyReturn() {
+    if (!spotifyPKCE()) return; const p = new URLSearchParams(location.search), code = p.get('code'), v = sessionStorage.getItem('sp_v'); if (!code || !v) return;
+    history.replaceState(null, '', location.pathname + (sessionStorage.getItem('sp_back') || '#inicio'));
+    try {
+      const tok = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: CONFIG.spotifyClientId, grant_type: 'authorization_code', code, redirect_uri: CONFIG.spotifyRedirect || (location.origin + location.pathname), code_verifier: v }) }).then(r => r.json());
+      const get = path => fetch('https://api.spotify.com/v1/' + path, { headers: { Authorization: 'Bearer ' + tok.access_token } }).then(r => r.ok ? r.json() : null).catch(() => null);
+      const [top, rec, liked] = await Promise.all([get('me/top/tracks?limit=50&time_range=medium_term'), get('me/player/recently-played?limit=50'), get('me/tracks?limit=50')]);
+      const plays = [];
+      (top && top.items || []).forEach((t, i) => { for (let k = 0; k < Math.max(1, 6 - Math.floor(i / 10)); k++) plays.push({ t: t.name, a: t.artists.map(a => a.name).join(', '), when: '', ms: 0 }); });
+      (rec && rec.items || []).forEach(x => plays.push({ t: x.track.name, a: x.track.artists.map(a => a.name).join(', '), when: x.played_at, ms: 0 }));
+      (liked && liked.items || []).forEach(x => plays.push({ t: x.track.name, a: x.track.artists.map(a => a.name).join(', '), when: x.added_at, ms: 0 }));
+      await absorb(plays, 'Spotify');
+    } catch (e) { toast('Spotify no respondió. En modo desarrollo solo entran las cuentas que autorizaste en tu panel de Spotify.', 5000); }
+    render();
+  }
+
+  window.App = { get S() { return S; }, set S(v) { S = v; }, fresh, Store, save: () => Store.save(), say, speak, hush, coach, toast, confetti, addXP, completeLesson, track, ensureMic, songById, allSongs, findSong, playAny, songScore, parseSheet,
+    curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyPKCE, FB, KEY, low,
+    render: () => render() };
+  function render() { window.Views && window.Views.render(); }
+  window.addEventListener('DOMContentLoaded', () => { TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });
+}

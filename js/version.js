@@ -1,0 +1,27 @@
+/* Cuerda · versión y novedades.
+   Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
+'use strict';
+window.CUERDA_VERSION = '1.2.0';
+window.CUERDA_CHANGES = [
+  ['1.2.0', 'Canciones completas y tu propio enlace', [
+    'Cada canción se prepara completa: intro, versos, coros, puente y final, en orden y con su duración real.',
+    'El rasgueo cambia según la parte de la canción, y ves en qué parte vas.',
+    'Los puntos solo cuentan cuando el micrófono te escucha tocar.',
+    'Tu tutor se queda quieto en una esquina y se aparta cuando lees.',
+    'Barras de desplazamiento suaves y del color de tu paleta.',
+    'Paletas recomendadas según la que elegiste.',
+    'Nueva sección: de dónde sale el curso (fuentes y metodología).',
+    'Ventana de actualización: siempre sabrás qué versión tienes.'
+  ]],
+  ['1.1.0', 'Tu música y tus tutores', [
+    '31 paletas de varios colores.',
+    'Seis tutores latinoamericanos, más Ari, con voz y acento propios.',
+    'Conecta Spotify, YouTube Music, Apple Music, Shazam y más.',
+    'Gustos con opciones: 43 géneros, artistas y canciones.',
+    'Canciones que se preparan solas y recomendaciones para ti.'
+  ]],
+  ['1.0.0', 'Primera versión', [
+    'Curso de 85 lecciones en 10 niveles.',
+    'Afinador, detección de acordes y juego de canciones con micrófono.'
+  ]]
+];

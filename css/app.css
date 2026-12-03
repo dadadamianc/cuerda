@@ -1,0 +1,70 @@
+/* VOICE everyday: cálido, alentador, como un cancionero ilustrado
+   IDEA el mástil de la guitarra es el mapa del curso; cada traste es un día
+   PICTURE el mástil animado con tu avance y tu tutor que te habla y se mueve
+   COLOUR siempre claro; cada paleta combina principal, secundario y acento (js/themes.js)
+   TYPE Fredoka (títulos redondos) + Nunito (texto)
+   LAYOUT barra lateral en laptop, barra inferior en el teléfono */
+:root,:root[data-theme=dark],:root[data-theme=light]{color-scheme:light}
+:root{--bg:#fff6fb;--surf:#fff;--ink:#2b1a2a;--mut:#7a6478;--pri:#d94c94;--sec:#8a78ef;--acc:#29b7cc;--soft:#fde3f1;--soft2:#efeafd;--soft3:#e3f6f9;--line:#efdfe9;--pri2:#ecaaca;--ok:#15a06e;--bad:#e5484d;--wood:#c98a5b;--wood2:#e9b98f;--hero:linear-gradient(120deg,#ffd6ec,#e9ddff 55%,#d4f3fb);--bar:linear-gradient(90deg,var(--pri),var(--sec));--r:22px;--sh:0 1px 0 rgba(40,20,40,.04),0 10px 28px -16px rgba(60,20,60,.32)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;transition:background .4s}
+h1,h2,h3,h4,.disp{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.12;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4.4vw,44px)}h2{font-size:clamp(22px,2.6vw,28px)}h3{font-size:19px}h4{font-size:16px;margin:16px 0 8px}
+p{margin:.45em 0}a{color:var(--pri)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:999px;border:0;background:var(--pri);color:#fff;font-weight:800;font-size:16px;line-height:1.15;text-align:center;text-decoration:none;box-shadow:0 8px 18px -10px var(--pri);transition:transform .15s,filter .15s,box-shadow .15s}
+.btn:hover{filter:brightness(1.06);transform:translateY(-1px);box-shadow:0 12px 22px -12px var(--pri)}.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--surf);color:var(--ink);border:1.5px solid var(--line);box-shadow:none}
+.btn.soft{background:var(--soft2);color:var(--ink);box-shadow:none}
+.btn.sm{min-height:38px;padding:0 14px;font-size:14px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.linkb{background:none;border:0;padding:0;color:var(--pri);font-weight:800;text-decoration:underline}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--sh)}
+.mut{color:var(--mut)}.small{font-size:14px}.tiny{font-size:13px}
+.eyebrow{display:block;font-size:13px;font-weight:800;color:var(--sec)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;gap:16px}.grid.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 15px;border-radius:999px;border:1.5px solid var(--line);background:var(--surf);font-weight:700;font-size:15px;line-height:1.2;text-align:left;color:var(--ink);text-decoration:none;transition:background .15s,border-color .15s,transform .12s}
+.chip:hover{border-color:var(--sec)}.chip:active{transform:scale(.96)}
+.chip[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:#fff}
+.chip[aria-pressed=true] .mut{color:rgba(255,255,255,.85)}
+.chip .icon{width:18px;height:18px}
+.inp{width:100%;min-height:48px;padding:10px 16px;border-radius:14px;border:1.5px solid var(--line);background:var(--surf);font-size:16px}
+.inp:focus{border-color:var(--sec);outline:none;box-shadow:0 0 0 4px var(--soft2)}
+textarea.inp{min-height:120px;line-height:1.5;resize:vertical}
+label.lab{display:block;font-weight:800;font-size:15px;margin:16px 0 8px}
+.bar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden}.bar>i{display:block;height:100%;background:var(--bar);border-radius:99px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.bar>i.indet{width:40%;animation:indet 1.1s ease-in-out infinite}
+@keyframes indet{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+.icon{width:22px;height:22px;flex:none}.icon.big{width:42px;height:42px;color:var(--pri)}
+.hide{display:none!important}
+.note{padding:12px 16px;border-radius:16px;background:var(--soft3);font-weight:600;font-size:15px;margin:10px 0}
+.toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:16px;font-weight:700;z-index:95;max-width:min(92vw,480px);text-align:center;box-shadow:0 10px 30px -10px #0006;animation:up .3s ease-out}
+@keyframes up{from{opacity:0;transform:translate(-50%,12px)}}
+/* Tutores animados */
+.tutor{width:112px;height:112px;flex:none;overflow:visible}
+.tutor.big{width:150px;height:150px}.tutor.mini{width:42px;height:42px}
+.tutor .tb,.tutor .hd,.tutor .gt,.tutor .mouth,.tutor .lids,.tutor .nt text{transform-box:view-box}
+.tutor .tb{transform-origin:60px 120px;animation:breathe 3.8s ease-in-out infinite}
+.tutor .hd{transform-origin:60px 92px;animation:sway 5s ease-in-out infinite}
+.tutor .gt{transform-origin:98px 70px}
+.tutor .lids{transform-origin:60px 58px;animation:blink 5.5s infinite}
+.tutor .mouth{transform-origin:60px 83px}
+.tutor .nt{opacity:0}
+.tutor.talk .mouth{animation:talk .2s ease-in-out infinite alternate}
+.tutor.talk .hd{animation:nod .55s ease-in-out infinite alternate}
+.tutor.talk .gt{animation:strum .5s ease-in-out infinite alternate}
+.tutor.talk .nt{opacity:1}.tutor.talk .nt text{animation:noteUp 1.4s ease-out infinite}.tutor.talk .nt text+text{animation-delay:.7s}
+.tutor.m-cheer .tb{animation:hop .9s ease-in-out 2}
+@keyframes breathe{50%{transform:scale(1.015) translateY(-.6px)}}
+@keyframes sway{25%{transform:rotate(-2deg)}75%{transform:rotate(2deg)}}
+@keyframes nod{from{transform:rotate(-3deg)}to{transform:rotate(3deg) translateY(1px)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(0)}96%{transform:scaleY(1)}}
+@keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1.15)}}
+@keyframes strum{to{transform:rotate(-6deg)}}
+@keyframes hop{40%{transform:translateY(-7px)}70%{transform:translateY(0)}}
+@keyframes noteUp{from{transform:translate(0,0);opacity:0}30%{opacity:1}to{transform:translate(6px,-26px);opacity:0}}
