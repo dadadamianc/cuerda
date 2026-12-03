@@ -406,7 +406,7 @@
       $('#updgo').onclick = async () => {
         $('#updgo').disabled = true; $('#updgo').textContent = 'Actualizando…';
         try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); if (navigator.serviceWorker) for (const rg of await navigator.serviceWorker.getRegistrations()) await rg.update(); } catch (e) { }
-        location.reload();
+        if (A.IN_CLAUDE) location.reload(); else location.replace(location.pathname + '?v=' + encodeURIComponent(v.version) + location.hash);
       };
     } catch (e) { }
   }

@@ -1,7 +1,7 @@
 {
- "version": "1.2.1",
- "title": "Arreglos de diseño",
+ "version": "1.2.2",
+ "title": "Actualizaciones más confiables",
  "notes": [
-  "La bienvenida se ve bien en pantallas pequeñas: tu tutor ya no ocupa toda la pantalla."
+  "Al tocar “Actualizar ahora”, la app descarga siempre la versión nueva completa."
  ]
 }
