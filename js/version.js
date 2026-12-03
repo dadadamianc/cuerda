@@ -1,8 +1,11 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_VERSION = '1.3.2';
+window.CUERDA_VERSION = '1.3.3';
 window.CUERDA_CHANGES = [
+  ['1.3.3', 'Detalle visual', [
+    'Las notas musicales flotantes ya no pasan por encima del nombre Cuerda en el celular.'
+  ]],
   ['1.3.2', 'Actualizaciones más seguras', [
     'El botón Actualizar ahora siempre descarga la versión nueva, aunque el navegador tenga guardada una vieja.'
   ]],

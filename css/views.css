@@ -314,3 +314,4 @@ h3.center,.center{text-align:center}
 .aiprov .free{font-size:11px;font-weight:800;color:#0d6b49;background:color-mix(in srgb,var(--ok) 15%,#fff);padding:1px 8px;border-radius:99px;margin-top:4px}
 .steps-ol{margin:8px 0;padding-left:22px}.steps-ol li{margin:5px 0}
 .okline{color:var(--ok);font-weight:800}.badline{color:var(--bad);font-weight:800}
+.onb .art .brandart,.onb .art .tutor{position:relative;z-index:2}.onb .art .floaty{z-index:1}
