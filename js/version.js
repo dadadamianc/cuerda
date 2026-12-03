@@ -1,8 +1,11 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_VERSION = '1.2.0';
+window.CUERDA_VERSION = '1.2.1';
 window.CUERDA_CHANGES = [
+  ['1.2.1', 'Arreglos de diseño', [
+    'La bienvenida se ve bien en pantallas pequeñas: tu tutor ya no ocupa toda la pantalla.'
+  ]],
   ['1.2.0', 'Canciones completas y tu propio enlace', [
     'Cada canción se prepara completa: intro, versos, coros, puente y final, en orden y con su duración real.',
     'El rasgueo cambia según la parte de la canción, y ves en qué parte vas.',

@@ -1,14 +1,7 @@
 {
- "version": "1.2.0",
- "title": "Canciones completas y tu propio enlace",
+ "version": "1.2.1",
+ "title": "Arreglos de diseño",
  "notes": [
-  "Cada canción se prepara completa: intro, versos, coros, puente y final, en orden y con su duración real.",
-  "El rasgueo cambia según la parte de la canción, y ves en qué parte vas.",
-  "Los puntos solo cuentan cuando el micrófono te escucha tocar.",
-  "Tu tutor se queda quieto en una esquina y se aparta cuando lees.",
-  "Barras de desplazamiento suaves y del color de tu paleta.",
-  "Paletas recomendadas según la que elegiste.",
-  "Nueva sección: de dónde sale el curso (fuentes y metodología).",
-  "Ventana de actualización: siempre sabrás qué versión tienes."
+  "La bienvenida se ve bien en pantallas pequeñas: tu tutor ya no ocupa toda la pantalla."
  ]
 }

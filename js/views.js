@@ -120,7 +120,7 @@
         ${nav('Continuar', !!d.exp)}`;
     else if (st === 6) body = `<h2>Conecta tu música</h2><p class="mut">Así aprendes con lo que de verdad escuchas. Puede ser una cuenta distinta a la de esta app. Conecta una o varias.</p><div id="mc">${musicConnect()}</div>${nav((s.taste.hist.top || []).length ? 'Continuar' : 'Continuar', true, (s.taste.hist.top || []).length ? '' : 'Saltar por ahora')}`;
     else if (st === 7) body = `<h2>Tus gustos</h2><div id="tp">${tastePicker()}</div>${nav('¡Listo, empecemos!')}`;
-    const art = st === 4 ? U.tutorSVG(s.settings.tutor, 'cheer', 'big') : U.tutorSVG(s.settings.tutor, st === 0 ? 'cheer' : 'happy', 'big');
+    const art = st === 4 ? U.tutorSVG(s.settings.tutor, 'cheer', 'tutor big') : U.tutorSVG(s.settings.tutor, st === 0 ? 'cheer' : 'happy', 'tutor big');
     root.innerHTML = `<main class="onb"><div class="art">${art}<div class="floaty">${['♪', '♫', '♬', '♩'].map((n, i) => `<span style="--i:${i}">${n}</span>`).join('')}</div></div><section class="form">${dots}${body}</section></main>`;
     if (st === 7 && !(s.taste.artSongs || []).length) loadArtistSongs();
   }
