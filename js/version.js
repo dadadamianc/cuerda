@@ -1,8 +1,13 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_VERSION = '1.3.0';
+window.CUERDA_VERSION = '1.3.1';
 window.CUERDA_CHANGES = [
+  ['1.3.1', 'Nuevo logo', [
+    'Logo nuevo: una C de la que sale una cuerda vibrando.',
+    'Colores de marca alegres para todos (coral, turquesa y sol) al abrir Cuerda por primera vez.',
+    'Cuando eliges tu paleta, el logo y el ícono de la pestaña cambian a tus colores.'
+  ]],
   ['1.3.0', 'Tu logo, tu IA y tu Spotify', [
     'Nuevo logo: una flor hecha de cuerdas que vibran, con animación de apertura.',
     'Conecta tu propia IA: Gemini, ChatGPT, Claude, OpenRouter, Groq, DeepSeek o Mistral (varias gratis).',

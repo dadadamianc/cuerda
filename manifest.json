@@ -3,8 +3,8 @@
   "short_name": "Cuerda",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#fff6fb",
-  "theme_color": "#d94c94",
+  "background_color": "#fffaf6",
+  "theme_color": "#ff5a5f",
   "lang": "es",
   "icons": [
     {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},

@@ -10,10 +10,10 @@
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const KEY = 'cuerda.v1';
   const fresh = () => ({ v: 2, profile: null, prog: { done: {}, start: 0, xp: 0, days: {}, secs: {}, best: {}, changes: {}, ear: { ok: 0, n: 0 } },
-    settings: { voice: true, rate: 1, tutor: 'lia', skin: 'algodon', sens: 1, tuning: 'Estándar (Mi La Re Sol Si Mi)' },
+    settings: { voice: true, rate: 1, tutor: 'lia', skin: 'cuerda', sens: 1, tuning: 'Estándar (Mi La Re Sol Si Mi)' },
     taste: { genres: [], artists: [], wish: [], hist: { top: [], recent: [], artists: [] }, sources: [], recs: null, artSongs: [] }, mySongs: [], updatedAt: 0 });
   let S = fresh();
-  const norm = d => { const f = fresh(); const s = Object.assign(f, d); s.taste = Object.assign(fresh().taste, d.taste || {}); s.settings = Object.assign(f.settings, d.settings || {}); if (!TH.T[s.settings.skin]) s.settings.skin = 'algodon'; if (!U.TUTORS[s.settings.tutor]) s.settings.tutor = 'lia'; return s; };
+  const norm = d => { const f = fresh(); const s = Object.assign(f, d); s.taste = Object.assign(fresh().taste, d.taste || {}); s.settings = Object.assign(f.settings, d.settings || {}); if (!TH.T[s.settings.skin]) s.settings.skin = 'cuerda'; if (!U.TUTORS[s.settings.tutor]) s.settings.tutor = 'lia'; return s; };
   try { const raw = localStorage.getItem(KEY); if (raw) S = norm(JSON.parse(raw)); } catch (e) { }
 
   /* ---------- Guardado ---------- */

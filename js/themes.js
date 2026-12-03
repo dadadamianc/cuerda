@@ -4,6 +4,8 @@
   // [nombre, familia, fondo, tinta, principal, secundario, acento, suave, degradado del encabezado]
   const T = {};
   const add = (id, name, fam, bg, ink, pri, sec, acc, soft, hero, bar) => T[id] = { id, name, fam, bg, ink, pri, sec, acc, soft, hero, bar: bar || `linear-gradient(90deg,${pri},${sec})` };
+  // Paleta de marca: la que ves al abrir Cuerda por primera vez (coral, turquesa y sol: alegre y para todos)
+  add('cuerda', 'Cuerda original', 'Original', '#fffaf6', '#1f2233', '#ff5a5f', '#12b5c9', '#ffb627', '#ffe6e2', 'linear-gradient(120deg,#ffe1dc,#fff3d6 45%,#d7f5f7)', 'linear-gradient(90deg,#ff5a5f,#ffb627,#12b5c9)');
   add('algodon', 'Algodón de azúcar', 'Pastel', '#fff6fb', '#2b1a2a', '#d94c94', '#8a78ef', '#29b7cc', '#fde3f1', 'linear-gradient(120deg,#ffd6ec,#e9ddff 55%,#d4f3fb)');
   add('lavanda', 'Lavanda y miel', 'Pastel', '#f8f4ff', '#231a36', '#7450e6', '#e0a21a', '#e2629a', '#ece4ff', 'linear-gradient(120deg,#e3d6ff,#fff0cc 70%,#ffe1ee)');
   add('sakura', 'Sakura', 'Pastel', '#fff7f9', '#2a1a20', '#d1517a', '#4f8d68', '#c0951d', '#ffe3eb', 'linear-gradient(120deg,#ffd9e4,#fff3f6 50%,#ddf1e4)');
@@ -66,13 +68,14 @@
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const mix = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
   function apply(id) {
-    const t = T[id] || T.algodon, r = document.documentElement.style;
+    const t = T[id] || T.cuerda, r = document.documentElement.style;
     r.setProperty('--bg', t.bg); r.setProperty('--ink', t.ink); r.setProperty('--pri', t.pri); r.setProperty('--sec', t.sec); r.setProperty('--acc', t.acc);
     r.setProperty('--soft', t.soft); r.setProperty('--soft2', mix(t.bg, t.sec, 0.14)); r.setProperty('--soft3', mix(t.bg, t.acc, 0.14));
     r.setProperty('--line', mix(t.bg, t.ink, 0.1)); r.setProperty('--mut', mix(t.ink, t.bg, 0.38)); r.setProperty('--pri2', mix(t.pri, '#ffffff', 0.55));
     r.setProperty('--hero', t.hero); r.setProperty('--bar', t.bar);
     const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t.pri;
     document.documentElement.dataset.skin = id;
+    if (window.UI && UI.setFavicon) UI.setFavicon();
   }
   const swatch = t => `<span class="sw" style="background:${t.hero}"><i style="background:${t.pri}"></i><i style="background:${t.sec}"></i><i style="background:${t.acc}"></i></span>`;
   const hue = h => { const [r, g, b] = hex(h).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; let x = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (x * 60 + 360) % 360; };

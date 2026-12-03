@@ -234,18 +234,25 @@
       default: return '';
     }
   }
-  // Logo de Cuerda: una flor hecha de cuerdas que vibran. Cada pétalo es la forma que dibuja una cuerda
-  // al vibrar entre dos puntos fijos (su "vientre"); juntas florecen como la música cuando practicas.
-  let lgN = 0;
+  // Logo de Cuerda: una C (de Cuerda) de la que sale una cuerda vibrando: el sonido que nace cuando tocas.
+  // Usa los colores de la paleta activa (principal, secundario y acento).
   function logo(cls = 'logo', anim) {
-    const id = 'lg' + (++lgN);
-    const petals = [0, 1, 2, 3, 4].map(i => `<g transform="rotate(${i * 72} 60 60)"><g class="pt" style="--i:${i}"><path class="pv" d="M60 60C82 46 80 22 60 11C40 22 38 46 60 60Z" fill="url(#${id}a)"/><path class="ps" d="M60 58V16" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".75"/></g></g>`).join('');
-    return `<svg class="${cls} ${anim ? 'anim' : ''}" viewBox="0 0 120 120" aria-hidden="true"><defs>
-      <linearGradient id="${id}a" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--pri)"/><stop offset="1" stop-color="var(--sec)"/></linearGradient></defs>
-      <g class="fl" style="mix-blend-mode:multiply">${petals}</g>
-      <circle class="ct" cx="60" cy="60" r="9" fill="var(--acc)"/><circle class="ct2" cx="60" cy="60" r="3.6" fill="#fff"/></svg>`;
+    return `<svg class="${cls} ${anim ? 'anim' : ''}" viewBox="0 0 120 120" aria-hidden="true">
+      <path class="lc" d="M84.2 34.6A38 38 0 1 0 84.2 85.4" fill="none" stroke="var(--pri)" stroke-width="13" stroke-linecap="round" pathLength="100"/>
+      <g class="lw"><path d="M56 60C61 47 66 47 71 60S81 73 86 60S96 47 101 60S108 67 112 60" fill="none" stroke="var(--sec)" stroke-width="6" stroke-linecap="round" pathLength="100"/></g>
+      <circle class="ld" cx="56" cy="60" r="7.5" fill="var(--acc)"/></svg>`;
   }
+  // Ícono de la pestaña del navegador con los colores de la paleta elegida
+  function setFavicon() {
+    try {
+      const cs = getComputedStyle(document.documentElement), c = n => cs.getPropertyValue(n).trim();
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="28" fill="${c('--bg')}"/><path d="M84.2 34.6A38 38 0 1 0 84.2 85.4" fill="none" stroke="${c('--pri')}" stroke-width="13" stroke-linecap="round"/><path d="M56 60C61 47 66 47 71 60S81 73 86 60S96 47 101 60S108 67 112 60" fill="none" stroke="${c('--sec')}" stroke-width="6" stroke-linecap="round"/><circle cx="56" cy="60" r="7.5" fill="${c('--acc')}"/></svg>`;
+      let l = document.querySelector('link[rel=icon]'); if (!l) { l = document.createElement('link'); l.rel = 'icon'; document.head.appendChild(l); }
+      l.type = 'image/svg+xml'; l.href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+    } catch (e) { }
+  }
+
   const wordmark = (anim) => `<span class="wm ${anim ? 'anim' : ''}">${[...'Cuerda'].map((c, i) => `<i style="--i:${i}">${c}</i>`).join('')}</span>`;
 
-  window.UI = { esc, icon, tutorSVG, TUTORS, chordSVG, fretboardSVG, tabStaffSVG, neckSVG, art, logo, wordmark };
+  window.UI = { esc, icon, tutorSVG, TUTORS, chordSVG, fretboardSVG, tabStaffSVG, neckSVG, art, logo, wordmark, setFavicon };
 })();
