@@ -438,7 +438,7 @@
       $('#updgo').onclick = async () => {
         $('#updgo').disabled = true; $('#updgo').textContent = 'Actualizando…';
         try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); if (navigator.serviceWorker) for (const rg of await navigator.serviceWorker.getRegistrations()) await rg.update(); } catch (e) { }
-        if (A.IN_CLAUDE) location.reload(); else location.replace(location.pathname + '?v=' + encodeURIComponent(v.version) + location.hash);
+        if (A.IN_CLAUDE) location.reload(); else { const u = location.pathname + '?v=' + encodeURIComponent(v.version) + '&t=' + Date.now(); fetch(u, { cache: 'reload' }).catch(() => {}).finally(() => location.replace(u + location.hash)); }
       };
     } catch (e) { }
   }

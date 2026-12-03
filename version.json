@@ -1,9 +1,7 @@
 {
- "version": "1.3.1",
- "title": "Nuevo logo",
+ "version": "1.3.2",
+ "title": "Actualizaciones más seguras",
  "notes": [
-  "Logo nuevo: una C de la que sale una cuerda vibrando.",
-  "Colores de marca alegres para todos (coral, turquesa y sol) al abrir Cuerda por primera vez.",
-  "Cuando eliges tu paleta, el logo y el ícono de la pestaña cambian a tus colores."
+  "El botón Actualizar ahora siempre descarga la versión nueva, aunque el navegador tenga guardada una vieja."
  ]
 }
