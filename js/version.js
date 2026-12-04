@@ -1,8 +1,11 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_VERSION = '1.4.0';
+window.CUERDA_VERSION = '1.4.1';
 window.CUERDA_CHANGES = [
+  ['1.4.1', 'Detalle visual', [
+    'Las notas musicales de la bienvenida ya no se ven entre las letras del logo.'
+  ]],
   ['1.4.0', 'Tutores, voces y más color', [
     'Si ya tienes cuenta y entras desde otro dispositivo, vas directo a tu inicio con todo tu progreso, sin repetir la bienvenida.',
     'El menú lateral ya no se corta en iPad: siempre se ve tu nombre, tu racha y la versión.',

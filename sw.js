@@ -1,5 +1,5 @@
 /* Cuerda: funciona sin conexión después de la primera visita */
-const CACHE = 'cuerda-1.4.0';
+const CACHE = 'cuerda-1.4.1';
 const FILES = ['./', 'index.html', 'css/app.css', 'css/views.css', 'js/version.js', 'js/config.js', 'js/themes.js', 'js/taste.js', 'js/ai.js', 'js/views.js', 'js/music.js', 'js/course.js', 'js/ui.js', 'js/app.js', 'js/player.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

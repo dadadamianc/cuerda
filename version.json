@@ -1,13 +1,7 @@
 {
- "version": "1.4.0",
- "title": "Tutores, voces y más color",
+ "version": "1.4.1",
+ "title": "Detalle visual",
  "notes": [
-  "Si ya tienes cuenta y entras desde otro dispositivo, vas directo a tu inicio con todo tu progreso, sin repetir la bienvenida.",
-  "El menú lateral ya no se corta en iPad: siempre se ve tu nombre, tu racha y la versión.",
-  "Tutores rediseñados: sin la guitarra detrás de la cabeza, el pelo se mueve con la cabeza y Valentina tiene un peinado nuevo.",
-  "Cada tutor tiene su propia voz: los hombres suenan como hombres y las mujeres como mujeres, con tono y ritmo distintos.",
-  "Los tutores hablan en un español claro y amable, sin jerga regional.",
-  "Más color en géneros, artistas, apps de música y tarjetas de canciones, siempre con los colores de tu paleta.",
-  "Las tarjetas de canciones ahora están centradas y parejas."
+  "Las notas musicales de la bienvenida ya no se ven entre las letras del logo."
  ]
 }
