@@ -211,7 +211,7 @@
     const st = A.streak();
     root.innerHTML = `<div class="app"><aside class="side"><div class="brand">${U.logo()}Cuerda</div><nav class="nav">${nav.join('')}</nav>
       <a class="me" href="#perfil">${U.tutorSVG(S().settings.tutor, 'happy', 'tutor mini')}<span><b>${esc(S().profile.name)}</b><br><span class="mut tiny">${A.plural(st, 'día', 'días')} de racha</span></span></a><span class="ver-l">Versión ${VER}</span></aside>
-      <main class="main view-in" id="view"><div class="mtop"><span class="brand">${U.logo()}Cuerda<small class="mver">v${esc(window.CUERDA_VERSION || '')}</small></span><a href="#perfil" aria-label="Tu perfil">${U.tutorSVG(S().settings.tutor, 'happy', 'tutor mini')}</a></div>${html}</main><nav class="bottom">${nav.filter((_, i) => i !== 5).join('')}</nav></div>`;
+      <main class="main view-in" id="view"><div class="mtop"><span class="brand">${U.logo()}Cuerda</span><a href="#perfil" aria-label="Tu perfil">${U.tutorSVG(S().settings.tutor, 'happy', 'tutor mini')}</a></div>${html}</main><nav class="bottom">${nav.filter((_, i) => i !== 5).join('')}</nav></div>`;
   }
   function ring(frac) { const r = 54, c = 2 * Math.PI * r; return `<svg viewBox="0 0 132 132"><defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="var(--pri)"/><stop offset="1" stop-color="var(--acc)"/></linearGradient></defs><circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--soft)" stroke-width="14"/>${frac > 0 ? `<circle class="ringv" cx="66" cy="66" r="${r}" fill="none" stroke="url(#rg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${c * Math.min(1, frac)} ${c}"/>` : ''}</svg>`; }
 
@@ -246,7 +246,9 @@
     const hr = new Date().getHours(), hi = hr < 12 ? 'Buenos días' : hr < 19 ? 'Buenas tardes' : 'Buenas noches';
     const msg = ci >= LES.length ? '¡Terminaste el curso completo! Ahora a disfrutar tus canciones y crear las tuyas.' : met ? `${hi}, ${esc(s.profile.name)}. ${esc(A.cheerWord())} ¡Meta de hoy cumplida! ${rec.les ? 'Si quieres seguir, la próxima lección ya está abierta.' : ''}` : `${hi}, ${esc(s.profile.name)}. Tu meta de hoy: la lección ${l.n} y ${g} minutos de práctica.`;
     const st = A.streak();
+    const linked = A.IN_CLAUDE ? !!A.caps.cloud : !!(A.FB && A.FB.user), canLink = !A.IN_CLAUDE && A.FB && A.FB.ready;
     shell('inicio', `
+      ${!linked && canLink ? `<section class="linkbar"><div class="lb-ic">☁️</div><div><b>Este dispositivo no está enlazado a tu cuenta</b><p class="small">Lo que hagas aquí no aparece en tus otros dispositivos. Entra con tu cuenta y uno todo: lecciones, canciones, puntos y minutos.</p></div><button class="btn" data-act="link-open">Enlazar mi cuenta</button></section>` : ''}
       <section class="hero">${A.coach(msg, met ? 'cheer' : 'happy')}<div class="ringbox"><div class="ring">${ring(m / g)}<b><span>${m}<small>min</small></span></b></div><span class="ringcap">de ${g} min hoy</span></div></section>
       <div class="today">
         <button class="card next" data-open="${l.id}"><span class="num">${l.n}</span><span class="nx"><span class="eyebrow">${met ? 'Sigue aprendiendo' : 'Lección de hoy'} · Nivel ${l.lvl}</span><h2>${esc(l.title)}</h2><span class="mut small">${l.mins} min · ${l.steps.length} pasos</span><span class="btn sm">${U.icon('play')} ${s.prog.done[l.id] ? 'Repasar' : 'Empezar'}</span></span></button>
@@ -257,7 +259,8 @@
       ${!S().taste.sources.length ? `<section class="card cta"><div>${U.icon('music', 'icon big')}</div><div><h3>Conecta tu música</h3><p class="small mut">Trae tus canciones más escuchadas de Spotify, YouTube Music, Apple Music, Shazam y más para aprender con ellas.</p></div><a class="btn" href="#perfil-musica">Conectar</a></section>` : ''}
       <div class="shelves">${shelves(12)}</div>
       <h3 class="center" style="margin-top:30px">Para practicar hoy</h3>
-      <div class="tools">${TOOLS.slice(0, 4).map((t, i) => `<a class="tool t${i}" href="#herramientas-${t[0]}">${U.icon(t[2])}<b>${t[1]}</b><span>${t[3]}</span></a>`).join('')}</div>`);
+      <div class="tools">${TOOLS.slice(0, 4).map((t, i) => `<a class="tool t${i}" href="#herramientas-${t[0]}">${U.icon(t[2])}<b>${t[1]}</b><span>${t[3]}</span></a>`).join('')}</div>
+      <footer class="appfoot">${U.logo('logo', true)}<div><b>Cuerda</b><span>Versión ${esc(VER)}</span><span>${linked ? '☁️ Enlazada a ' + esc(A.caps.cloud || 'tu cuenta') : '📱 Solo en este dispositivo'}</span></div></footer>`);
     scrollNeck(); A.refreshRecs();
   }
   function scrollNeck() { const sc = $('.neckscroll'), c = sc && sc.querySelector('[data-cur]'); if (c) sc.scrollLeft = Math.max(0, +c.dataset.cur - sc.clientWidth / 2); }
@@ -305,6 +308,20 @@
       <div class="note"><b>Sin claves:</b> prepárala con tu app de Claude o ChatGPT. <button class="btn soft sm" data-act="ask-open" data-t="${esc(t || '')}" data-a="${esc(a || '')}">✨ Preparar con mi app de IA</button></div>
       <p><a href="https://www.cifraclub.com/?q=${q}" target="_blank" rel="noopener">Cifra Club</a> · <a href="https://www.lacuerda.net/busca.php?req=${q}" target="_blank" rel="noopener">LaCuerda.net</a> · <a href="https://www.ultimate-guitar.com/search.php?search_type=title&value=${q}" target="_blank" rel="noopener">Ultimate Guitar</a></p>
       <input class="inp" id="ps-t" value="${esc(t || '')}" placeholder="Canción"><input class="inp" id="ps-a" value="${esc(a || '')}" placeholder="Artista" style="margin-top:8px"><textarea class="inp" id="ps-x" style="margin-top:8px" placeholder="[Verso]&#10;G       D        Em      C"></textarea><button class="btn" data-act="paste-save" style="margin-top:10px">Crear juego</button>`);
+  }
+  // Enlazar este dispositivo a la cuenta: une lo que hay aquí con lo que hay en la cuenta
+  function linkSheet(msg) {
+    sheet(`<h2>Enlaza tu cuenta</h2><p class="mut">Usa la misma forma de entrar que en tus otros dispositivos (Google o correo). Lo que tengas aquí se une con tu cuenta, sin borrar nada.</p>
+      ${msg ? `<div class="note badline">${msg}</div>` : ''}
+      <button class="btn big" data-act="link-google" style="width:100%">Entrar con Google</button>
+      <div class="or"><span>o con tu correo</span></div>
+      <input class="inp" id="lk-m" type="email" autocomplete="email" placeholder="tu@correo.com"><input class="inp" id="lk-p" type="password" autocomplete="current-password" placeholder="Contraseña" style="margin-top:8px">
+      <button class="btn soft" data-act="link-email" style="width:100%;margin-top:10px">Entrar con correo</button>
+      <p class="tiny mut">En el iPhone o iPad, si instalaste Cuerda en la pantalla de inicio y Google no abre, entra con tu correo, o abre Cuerda una vez en Safari.</p>`);
+  }
+  async function afterLink(r) {
+    A.toast('Uniendo tus datos…', 2000); const ok = await A.FB.synced(r); closeSheet();
+    A.toast(ok ? '¡Listo! Este dispositivo quedó enlazado a tu cuenta.' : 'Entraste a tu cuenta.', 3500); render();
   }
   // Reproductor propio para los pedacitos de canciones, con los colores de tu diseño
   const mp = { a: null };
@@ -418,6 +435,7 @@
     const s = S(), p = s.profile;
     shell('perfil', `<h1>${esc(p.name)} ${p.user ? `<span class="mut handle">${esc(p.user.startsWith('@') ? p.user : '@' + p.user)}</span>` : ''}</h1>
       <p class="mut">${A.caps.cloud ? '☁️ Todo se guarda en tu cuenta (' + esc(A.caps.cloud) + ') y aparece en todos tus dispositivos.' : 'Tu progreso se guarda en este dispositivo. Inicia sesión para tenerlo en todos tus dispositivos.'} <span class="verpill">Versión ${esc(VER)}</span></p>
+      ${S().devices && Object.keys(S().devices).length ? `<div class="devs">${Object.entries(S().devices).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).map(([k, d]) => `<span class="dev${k === A.DEV ? ' me' : ''}">${/iPhone|Celular/.test(d.name) ? '📱' : /iPad|Tableta/.test(d.name) ? '📲' : '💻'} ${esc(d.name || 'Dispositivo')}${k === A.DEV ? ' · este' : ''}</span>`).join('')}</div>` : ''}
       <div class="tabs">${[['musica', 'Mi música'], ['ia', 'Mi IA'], ['tutor', 'Tutor'], ['diseno', 'Diseño'], ['cuenta', 'Cuenta y ajustes']].map(x => `<a class="chip" href="#perfil-${x[0]}" aria-pressed="${(sub || 'musica') === x[0]}">${x[1]}</a>`).join('')}</div>
       ${(sub || 'musica') === 'musica' ? `<section class="card feat"><div class="fh"><span class="ic">${U.icon('music')}</span><div><h2>Conecta tu música</h2><p class="small mut">Trae lo que escuchas desde cualquier app. Puede ser otra cuenta y otro correo distintos a los de Cuerda.</p></div></div><div id="mc">${musicConnect()}</div></section><section class="card feat" style="margin-top:16px"><div id="tp">${tastePicker()}</div></section>` : ''}
       ${sub === 'ia' ? `<section class="card"><h2>Tu propia IA</h2><p class="mut">Conecta la IA que prefieras para que Cuerda prepare canciones completas, te recomiende música y responda tus preguntas.</p><div id="aip">${aiPanel()}</div></section>` : ''}
@@ -637,6 +655,9 @@
         return refreshAI(); }
       case 'voz-connect': { const k = ($('#voz-key').value || '').trim(); if (k.length < 10) { vozMsg = '<span class="badline">Pega tu clave completa.</span>'; return refreshVoz(); } b.disabled = true; b.textContent = 'Probando la voz…'; try { await Voz.connect(vozSel, k); A.save(); vozMsg = ''; viewProfile('tutor'); A.speak('¡Hola! Esta es mi nueva voz.'); } catch (err) { vozMsg = '<span class="badline">No pude activar la voz' + (err.status === 429 ? ': tu plan llegó al límite de hoy.' : err.status === 400 || err.status === 401 || err.status === 403 ? ': revisa la clave.' : '.') + '</span>'; refreshVoz(); } return; }
       case 'ask-open': return askApp(b.dataset.t, b.dataset.a);
+      case 'link-open': return linkSheet();
+      case 'link-google': { b.disabled = true; let r; try { r = await A.FB.google(); } catch (err) { b.disabled = false; return linkSheet('Google no se pudo abrir aquí (' + esc(err.code || err.message || '') + '). Prueba con tu correo.'); } return afterLink(r); }
+      case 'link-email': { const m = ($('#lk-m').value || '').trim(), pw = $('#lk-p').value || ''; if (!m || pw.length < 6) return A.toast('Escribe tu correo y una contraseña de al menos 6 caracteres.'); b.disabled = true; let r; try { r = await A.FB.email(m, pw); } catch (err) { b.disabled = false; return linkSheet('No pude entrar: revisa el correo y la contraseña.'); } return afterLink(r); }
       case 'sc-play': { const c = songCard.cur; miniStop(); closeSheet(); return A.playAny(c.t, c.a, true); }
       case 'sc-prep': { const c = songCard.cur; miniStop(); closeSheet(); return A.playAny(c.t, c.a); }
       case 'sc-app': { const c = songCard.cur; miniStop(); closeSheet(); return askApp(c.t, c.a, A.findSong(c.t, c.a)); }

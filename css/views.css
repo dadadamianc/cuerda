@@ -755,3 +755,21 @@ body:has(.player) #fab,body:has(.player) #fabtip{display:none}
 @keyframes eqb{to{height:100%}}
 .mplayer.on .mp-eq{opacity:1}
 .btn.big{min-height:54px;font-size:17px}
+/* v1.5.9 enlace de cuenta, pie de versión, sin parpadeo */
+.linkbar{display:flex;align-items:center;gap:14px;padding:16px 18px;margin:0 0 18px;border-radius:20px;background:linear-gradient(120deg,color-mix(in srgb,var(--pri) 14%,#fff),color-mix(in srgb,var(--acc) 14%,#fff));border:1.5px solid color-mix(in srgb,var(--pri) 30%,transparent);box-shadow:0 8px 24px -14px var(--pri)}
+.linkbar .lb-ic{font-size:30px;flex:none;animation:lbf 3s ease-in-out infinite}
+.linkbar b{display:block;font-size:15px}.linkbar p{margin:3px 0 0}
+.linkbar .btn{flex:none;margin-left:auto}
+@keyframes lbf{50%{transform:translateY(-4px)}}
+@media(max-width:620px){.linkbar{flex-wrap:wrap}.linkbar .btn{width:100%}}
+.appfoot{display:flex;align-items:center;justify-content:center;gap:12px;margin:34px auto 8px;padding:16px 22px;max-width:420px;border-radius:22px;background:color-mix(in srgb,var(--pri) 6%,transparent);text-align:left}
+.appfoot .logo,.appfoot svg{width:40px;height:40px;flex:none}
+.appfoot div{display:flex;flex-direction:column;line-height:1.3}
+.appfoot b{font-size:16px;background:linear-gradient(90deg,var(--pri),var(--acc));-webkit-background-clip:text;background-clip:text;color:transparent}
+.appfoot span{font-size:12.5px;color:var(--mut)}
+.devs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.devs .dev{padding:6px 12px;border-radius:999px;background:color-mix(in srgb,var(--pri) 8%,#fff);font-size:13px}
+.devs .dev.me{background:color-mix(in srgb,var(--pri) 20%,#fff);font-weight:600}
+.or{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--mut);font-size:13px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line,#e5e5e5)}
+body.soft .view,body.soft .view *{animation:none!important}
+.mver{display:none!important}

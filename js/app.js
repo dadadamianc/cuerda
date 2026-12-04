@@ -43,10 +43,14 @@
     const ta = a.taste || {}, tb = b.taste || {}, T = out.taste = out.taste || {};
     ['sources', 'artSongs'].forEach(k => { T[k] = [...new Set([...(ta[k] || []), ...(tb[k] || [])].map(x => typeof x === 'string' ? x : JSON.stringify(x)))].map(x => { try { return x[0] === '{' ? JSON.parse(x) : x; } catch (e) { return x; } }); });
     const ra = ta.recs, rb = tb.recs; T.recs = !ra ? rb : !rb ? ra : (ra.at || 0) > (rb.at || 0) ? ra : rb;
+    out.devices = Object.assign({}, b.devices || {}, a.devices || {}); Object.entries(b.devices || {}).forEach(([k, v]) => { if (!out.devices[k] || (v.at || 0) > (out.devices[k].at || 0)) out.devices[k] = v; });
     const sa = a.spotify, sb = b.spotify; out.spotify = !sa ? sb : !sb ? sa : (sa.at || 0) >= (sb.at || 0) ? sa : sb;
     out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
     return out;
   }
+  // Lista de dispositivos enlazados (para que veas dónde está tu cuenta)
+  function devName() { const u = navigator.userAgent; return /iPad|Macintosh.*Mobile|Macintosh(?=.*Safari)(?!.*Chrome)/.test(u) && navigator.maxTouchPoints > 1 ? 'iPad' : /iPhone/.test(u) ? 'iPhone' : /Android/.test(u) ? (/Mobile/.test(u) ? 'Celular Android' : 'Tableta Android') : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Computador Windows' : 'Navegador'; }
+  function touchDevice() { S.devices = S.devices || {}; const d = S.devices[DEV] || {}; if (!d.at || Date.now() - d.at > 6 * 3600e3) { S.devices[DEV] = { name: devName(), at: Date.now() }; return true; } return false; }
   function recomputeSecs() {
     const P = S.prog; P.dsecs = P.dsecs || {};
     if (!P.secsv2) { if (Object.keys(P.secs || {}).length) P.dsecs.legacy = Object.assign({}, P.dsecs.legacy || {}, P.secs); P.secsv2 = 1; }
@@ -68,11 +72,11 @@
     },
     // Une lo que llegó de la nube con lo de este dispositivo
     absorb(d, quiet) {
-      if (!d) return false; const before = JSON.stringify([S.mySongs, S.prog.done, S.prog.ledger, S.prog.dsecs, S.settings, S.profile, S.taste && S.taste.recs && S.taste.recs.at]);
+      if (!d) return false; const sig = () => JSON.stringify([S.mySongs.map(x => x.id), S.prog.done, S.prog.ledger, S.settings.skin, S.settings.tutor, S.profile && S.profile.name, S.taste && S.taste.recs && S.taste.recs.at]), before = sig();
       const has = x => !!(x && x.profile && x.profile.name);
       S = norm(has(S) ? mergeState(S, d) : d); try { recomputeSecs(); migrateXP(); recomputeXP(); } catch (e) { }
       Store.saveLocal();
-      const changed = before !== JSON.stringify([S.mySongs, S.prog.done, S.prog.ledger, S.prog.dsecs, S.settings, S.profile, S.taste && S.taste.recs && S.taste.recs.at]);
+      const changed = before !== sig();
       if (changed && !quiet) softRender();
       return changed;
     },
@@ -80,7 +84,7 @@
   };
   // Vuelve a pintar sin interrumpir: nunca en medio de una lección, canción o mientras escribes
   let softT = null;
-  function softRender() { clearTimeout(softT); softT = setTimeout(() => { const a = document.activeElement; if ((window.Player && Player.active) || document.querySelector('.sheet,.prep,.game') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return softRender(); if (TH && S.settings) TH.apply(S.settings.skin); render(); }, 600); }
+  function softRender() { clearTimeout(softT); softT = setTimeout(() => { const a = document.activeElement; if ((window.Player && Player.active) || document.querySelector('.sheet,.prep,.game') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return softRender(); if (TH && S.settings && document.documentElement.dataset.skin !== S.settings.skin) TH.apply(S.settings.skin); document.body.classList.add('soft'); render(); setTimeout(() => document.body.classList.remove('soft'), 400); }, 600); }
   async function initClaude() {
     if (!IN_CLAUDE) return;
     const [db, user, tts, dict, sample] = await Promise.all(['db', 'user', 'tts', 'dictation', 'sample'].map(n => window.claude.use(n).catch(() => null)));
@@ -105,11 +109,12 @@
       const v = '10.12.2', load = n => new Promise((res, rej) => { const s = document.createElement('script'); s.src = `https://www.gstatic.com/firebasejs/${v}/${n}.js`; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
       try { for (const n of ['firebase-app-compat', 'firebase-auth-compat', 'firebase-firestore-compat']) await load(n); } catch (e) { return; }
       firebase.initializeApp(CONFIG.firebase); FB.auth = firebase.auth(); FB.db = firebase.firestore(); FB.ready = true;
+      FB.auth.getRedirectResult().catch(() => { });
       let done; FB.loaded = new Promise(r => done = r);
       FB.auth.onAuthStateChanged(async u => {
         FB.user = u; if (!u) { Store.remote = null; done(); return; }
         const ref = FB.db.collection('cuerda_users').doc(u.uid); Store.remote = { set: d => ref.set(d), get: async () => { try { const sn = await ref.get({ source: 'server' }); return sn.exists ? sn.data() : null; } catch (e) { return null; } } }; caps.cloud = u.email || 'Google';
-        try { const snap = await ref.get(); if (snap.exists) { Store.adopt(snap.data()); Store.flush(); } else if (S.profile && S.profile.name) Store.flush(); } catch (e) { }
+        try { const snap = await ref.get(); if (snap.exists) Store.adopt(snap.data()); if (S.profile && S.profile.name) { touchDevice(); S.updatedAt = Date.now(); Store.saveLocal(); Store.flush(); } } catch (e) { }
         // En vivo: lo que hagas en otro dispositivo aparece aquí solo
         if (FB.unsub) FB.unsub();
         FB.unsub = ref.onSnapshot(sn => { if (!sn.exists || sn.metadata.hasPendingWrites) return; const d = sn.data(); if (d && d.updatedAt && d.updatedAt !== Store.lastWrite) Store.absorb(d); }, () => { });
@@ -119,7 +124,11 @@
     },
     // Espera a que se cargue la cuenta: si ya existía, la persona entra directo sin repetir la bienvenida.
     async synced(u) { const uid = u && u.user && u.user.uid; for (let i = 0; i < 40 && FB.user && uid && FB.user.uid !== uid; i++) await new Promise(r => setTimeout(r, 100)); try { await Promise.race([FB.loaded, new Promise(r => setTimeout(r, 8000))]); } catch (e) { } const ref = FB.user && FB.db.collection('cuerda_users').doc(FB.user.uid); if (ref) { try { const snap = await ref.get(); if (snap.exists) Store.adopt(snap.data()); } catch (e) { } } return !!(S.profile && S.profile.name); },
-    google() { return FB.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); },
+    async google() {
+      const pr = new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({ prompt: 'select_account' });
+      try { return await FB.auth.signInWithPopup(pr); }
+      catch (e) { if (/popup-blocked|operation-not-supported|web-storage|popup-closed-by-user/.test(e.code || '') && e.code !== 'auth/popup-closed-by-user') { await FB.auth.signInWithRedirect(pr); return null; } throw e; }
+    },
     async email(m, p) { try { return await FB.auth.signInWithEmailAndPassword(m, p); } catch (e) { return FB.auth.createUserWithEmailAndPassword(m, p); } },
     out() { return FB.auth && FB.auth.signOut(); }
   };
@@ -499,7 +508,7 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
   }
 
   window.App = { get S() { return S; }, set S(v) { S = v; }, fresh, Store, save: () => Store.save(), say, speak, hush, coach, toast, confetti, addXP, completeLesson, track, ensureMic, songById, allSongs, findSong, playAny, songScore, parseSheet,
-    mergeState, award, dropXP, recomputeXP, DEV, aiSong, songPrompt, songFromJSON, parseJSONLoose: t => { t = String(t || '').replace(/^```(?:json)?/im, '').replace(/```\s*$/m, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; } }, beginSession, endSession, repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
+    devName, mergeState, award, dropXP, recomputeXP, DEV, aiSong, songPrompt, songFromJSON, parseJSONLoose: t => { t = String(t || '').replace(/^```(?:json)?/im, '').replace(/```\s*$/m, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; } }, beginSession, endSession, repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
     render: () => render() };
   function render() { window.Views && window.Views.render(); }
   window.addEventListener('DOMContentLoaded', () => { recomputeSecs(); migrateXP(); fixTutor(); TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });
