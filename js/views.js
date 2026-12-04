@@ -211,7 +211,7 @@
     const st = A.streak();
     root.innerHTML = `<div class="app"><aside class="side"><div class="brand">${U.logo()}Cuerda</div><nav class="nav">${nav.join('')}</nav>
       <a class="me" href="#perfil">${U.tutorSVG(S().settings.tutor, 'happy', 'tutor mini')}<span><b>${esc(S().profile.name)}</b><br><span class="mut tiny">${A.plural(st, 'día', 'días')} de racha</span></span></a><span class="ver-l">Versión ${VER}</span></aside>
-      <main class="main view-in" id="view"><div class="mtop"><span class="brand">${U.logo()}Cuerda</span><a href="#perfil" aria-label="Tu perfil">${U.tutorSVG(S().settings.tutor, 'happy', 'tutor mini')}</a></div>${html}</main><nav class="bottom">${nav.filter((_, i) => i !== 5).join('')}</nav></div>`;
+      <main class="main view-in" id="view"><div class="mtop"><span class="brand">${U.logo()}Cuerda<small class="mver">v${esc(window.CUERDA_VERSION || '')}</small></span><a href="#perfil" aria-label="Tu perfil">${U.tutorSVG(S().settings.tutor, 'happy', 'tutor mini')}</a></div>${html}</main><nav class="bottom">${nav.filter((_, i) => i !== 5).join('')}</nav></div>`;
   }
   function ring(frac) { const r = 54, c = 2 * Math.PI * r; return `<svg viewBox="0 0 132 132"><defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="var(--pri)"/><stop offset="1" stop-color="var(--acc)"/></linearGradient></defs><circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--soft)" stroke-width="14"/>${frac > 0 ? `<circle class="ringv" cx="66" cy="66" r="${r}" fill="none" stroke="url(#rg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${c * Math.min(1, frac)} ${c}"/>` : ''}</svg>`; }
 
@@ -306,21 +306,41 @@
       <p><a href="https://www.cifraclub.com/?q=${q}" target="_blank" rel="noopener">Cifra Club</a> · <a href="https://www.lacuerda.net/busca.php?req=${q}" target="_blank" rel="noopener">LaCuerda.net</a> · <a href="https://www.ultimate-guitar.com/search.php?search_type=title&value=${q}" target="_blank" rel="noopener">Ultimate Guitar</a></p>
       <input class="inp" id="ps-t" value="${esc(t || '')}" placeholder="Canción"><input class="inp" id="ps-a" value="${esc(a || '')}" placeholder="Artista" style="margin-top:8px"><textarea class="inp" id="ps-x" style="margin-top:8px" placeholder="[Verso]&#10;G       D        Em      C"></textarea><button class="btn" data-act="paste-save" style="margin-top:10px">Crear juego</button>`);
   }
+  // Reproductor propio para los pedacitos de canciones, con los colores de tu diseño
+  const mp = { a: null };
+  function miniHTML(info, label) {
+    return `<div class="mplayer" data-mp="${esc(info.preview)}"><button class="mp-b" aria-label="Reproducir">${U.icon('play')}</button>
+      <div class="mp-mid"><div class="mp-top"><b>${esc(label || 'Escuchar un pedacito')}</b><span class="mp-t">0:00 / 0:30</span></div><div class="mp-bar"><i></i><span class="mp-eq">${'<em></em>'.repeat(5)}</span></div></div></div>`;
+  }
+  function miniWire(root, autoplay) {
+    const el = root && root.querySelector('[data-mp]'); if (!el) return;
+    const b = el.querySelector('.mp-b'), bar = el.querySelector('.mp-bar'), fill = bar.querySelector('i'), tt = el.querySelector('.mp-t');
+    const fmt = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
+    const paint = () => { const a = mp.a, mine = a && a.dataset.src === el.dataset.mp, on = mine && !a.paused; el.classList.toggle('on', !!on); b.innerHTML = U.icon(on ? 'pause' : 'play'); if (mine) { fill.style.width = (a.currentTime / (a.duration || 30) * 100) + '%'; tt.textContent = fmt(a.currentTime) + ' / ' + fmt(a.duration || 30); } };
+    const play = () => { if (!mp.a) { mp.a = new Audio(); mp.a.preload = 'auto'; ['timeupdate', 'play', 'pause', 'ended'].forEach(ev => mp.a.addEventListener(ev, () => document.querySelectorAll('[data-mp]').forEach(x => x._paint && x._paint()))); }
+      if (mp.a.dataset.src !== el.dataset.mp) { mp.a.src = el.dataset.mp; mp.a.dataset.src = el.dataset.mp; } A.hush(); return mp.a.play().catch(() => { }); };
+    el._paint = paint;
+    b.onclick = () => { const a = mp.a; if (a && a.dataset.src === el.dataset.mp && !a.paused) a.pause(); else play(); };
+    bar.onclick = e => { const r = bar.getBoundingClientRect(); if (!mp.a || mp.a.dataset.src !== el.dataset.mp) play(); setTimeout(() => { if (mp.a) mp.a.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (mp.a.duration || 30); }, 80); };
+    paint(); if (autoplay) play();
+  }
+  function miniStop() { if (mp.a) mp.a.pause(); }
   // Antes de preparar: escucha un pedacito y decide
   function songCard(t, a) {
     const have = A.findSong(t, a), full = have && have.full, ai = A.hasAI(), best = have && S().prog.ledger && S().prog.ledger['S:' + Player.songKey(have)];
     const cov = Covers.cached(t, a);
     sheet(`<div class="scard"><div class="scover" data-cover-t="${esc(t)}" data-cover-a="${esc(a || '')}" style="${cov ? `background-image:url('${esc(cov)}')` : ''}">${cov ? '' : '♪'}</div>
-      <div><h2>${esc(t)}</h2><p class="mut">${esc(a || '')}</p>${best ? `<span class="badge ready">Tu mejor: ${best.xp} puntos</span>` : ''}</div></div>
-      <div class="origp" id="scp"><span class="small mut">Buscando un pedacito de la canción…</span></div>
-      <div class="sbtns">${full ? `<button class="btn" data-act="sc-play">${U.icon('play')} Tocar la canción completa</button>` : ''}
-        ${have && !full ? `<button class="btn ${ai ? 'soft' : ''}" data-act="sc-play">${U.icon('play')} Tocar la versión corta</button>` : ''}
-        ${!full && ai ? `<button class="btn" data-act="sc-prep">✨ Preparar ${have ? 'completa' : 'esta canción'} con mi IA</button>` : ''}
-        ${!full ? `<button class="btn ${ai ? 'ghost' : 'soft'}" data-act="sc-app">Preparar con mi app de Claude o ChatGPT</button>` : ''}
+      <div><h2>${esc(t)}</h2><p class="mut">${esc(a || '')}</p>${have ? `<span class="badge ready">${full ? 'Lista completa' : 'Versión corta lista'}</span>` : '<span class="badge">Aún no está preparada</span>'}${best ? ` <span class="badge">Tu mejor: ${best.xp} pts</span>` : ''}</div></div>
+      <div id="scp"><div class="mplayer ghost"><span class="small mut">Buscando un pedacito de la canción…</span></div></div>
+      <div class="sbtns">${have ? `<button class="btn big" data-act="sc-play">${U.icon('play')} ${full ? 'Tocar ya' : 'Tocar la versión corta'}</button>` : ''}
+        ${!full && ai ? `<button class="btn ${have ? 'soft' : 'big'}" data-act="sc-prep">✨ Preparar ${have ? 'la canción completa' : 'esta canción'} con mi IA</button>` : ''}
+        ${!full ? `<button class="btn ${ai || have ? 'ghost' : 'soft'}" data-act="sc-app">Preparar con mi app de Claude o ChatGPT</button>` : ''}
         ${!have && !ai ? `<button class="btn ghost" data-act="sc-find">Buscar acordes y pegarlos</button>` : ''}</div>`);
     songCard.cur = { t, a };
     Covers.paint(); (async () => { const box = $('#scp'), info = await Covers.info(t, a); if (!box || !document.body.contains(box)) return;
-      box.innerHTML = !info ? '<span class="small mut">No encontré un pedacito para escuchar.</span>' : info.preview ? `<audio controls autoplay src="${info.preview}" style="width:100%"></audio><p class="tiny mut">Fragmento de 30 segundos${info.t ? ' · ' + esc(info.t) + ' — ' + esc(info.a || '') : ''}</p>` : `<iframe height="175" style="width:100%;border:0;border-radius:14px" allow="autoplay *; encrypted-media *" sandbox="allow-forms allow-popups allow-same-origin allow-scripts" src="${info.apple}"></iframe>`; })();
+      if (!info || !info.preview) { box.innerHTML = `<div class="mplayer ghost"><span class="small mut">No encontré un pedacito para escuchar.</span>${info && info.apple ? ` <a href="${info.apple.replace('embed.music', 'music')}" target="_blank" rel="noopener">Abrir en Apple Music ↗</a>` : ''}</div>`; return; }
+      // Si ya la tienes lista, no suena sola: tú decides si escucharla otra vez o tocar ya
+      box.innerHTML = miniHTML(info, have ? 'Escucharla otra vez' : 'Escuchando un pedacito'); miniWire(box, !have); })();
   }
   // Preparar una canción con la app de Claude o ChatGPT de la persona (sin claves de API)
   function askApp(t, a, base) {
@@ -336,7 +356,7 @@
     askApp.cur = { t, a, pr };
   }
   function sheet(html) { closeSheet(); const el = document.createElement('div'); el.className = 'sheet'; el.innerHTML = `<div class="card"><button class="x" data-act="sheet-x" aria-label="Cerrar">×</button>${html}</div>`; document.body.appendChild(el); }
-  function closeSheet() { const s = $('.sheet'); if (s) s.remove(); }
+  function closeSheet() { const s = $('.sheet'); if (s) s.remove(); miniStop(); }
 
   /* ================= HERRAMIENTAS ================= */
   const TOOLS = [
@@ -397,7 +417,7 @@
   function viewProfile(sub) {
     const s = S(), p = s.profile;
     shell('perfil', `<h1>${esc(p.name)} ${p.user ? `<span class="mut handle">${esc(p.user.startsWith('@') ? p.user : '@' + p.user)}</span>` : ''}</h1>
-      <p class="mut">${A.caps.cloud ? 'Tu progreso se guarda en ' + esc(A.caps.cloud) + '.' : 'Tu progreso se guarda en este dispositivo.'}</p>
+      <p class="mut">${A.caps.cloud ? '☁️ Todo se guarda en tu cuenta (' + esc(A.caps.cloud) + ') y aparece en todos tus dispositivos.' : 'Tu progreso se guarda en este dispositivo. Inicia sesión para tenerlo en todos tus dispositivos.'} <span class="verpill">Versión ${esc(VER)}</span></p>
       <div class="tabs">${[['musica', 'Mi música'], ['ia', 'Mi IA'], ['tutor', 'Tutor'], ['diseno', 'Diseño'], ['cuenta', 'Cuenta y ajustes']].map(x => `<a class="chip" href="#perfil-${x[0]}" aria-pressed="${(sub || 'musica') === x[0]}">${x[1]}</a>`).join('')}</div>
       ${(sub || 'musica') === 'musica' ? `<section class="card feat"><div class="fh"><span class="ic">${U.icon('music')}</span><div><h2>Conecta tu música</h2><p class="small mut">Trae lo que escuchas desde cualquier app. Puede ser otra cuenta y otro correo distintos a los de Cuerda.</p></div></div><div id="mc">${musicConnect()}</div></section><section class="card feat" style="margin-top:16px"><div id="tp">${tastePicker()}</div></section>` : ''}
       ${sub === 'ia' ? `<section class="card"><h2>Tu propia IA</h2><p class="mut">Conecta la IA que prefieras para que Cuerda prepare canciones completas, te recomiende música y responda tus preguntas.</p><div id="aip">${aiPanel()}</div></section>` : ''}
@@ -617,15 +637,15 @@
         return refreshAI(); }
       case 'voz-connect': { const k = ($('#voz-key').value || '').trim(); if (k.length < 10) { vozMsg = '<span class="badline">Pega tu clave completa.</span>'; return refreshVoz(); } b.disabled = true; b.textContent = 'Probando la voz…'; try { await Voz.connect(vozSel, k); A.save(); vozMsg = ''; viewProfile('tutor'); A.speak('¡Hola! Esta es mi nueva voz.'); } catch (err) { vozMsg = '<span class="badline">No pude activar la voz' + (err.status === 429 ? ': tu plan llegó al límite de hoy.' : err.status === 400 || err.status === 401 || err.status === 403 ? ': revisa la clave.' : '.') + '</span>'; refreshVoz(); } return; }
       case 'ask-open': return askApp(b.dataset.t, b.dataset.a);
-      case 'sc-play': { const c = songCard.cur; closeSheet(); return A.playAny(c.t, c.a, true); }
-      case 'sc-prep': { const c = songCard.cur; closeSheet(); return A.playAny(c.t, c.a); }
-      case 'sc-app': { const c = songCard.cur; closeSheet(); return askApp(c.t, c.a, A.findSong(c.t, c.a)); }
+      case 'sc-play': { const c = songCard.cur; miniStop(); closeSheet(); return A.playAny(c.t, c.a, true); }
+      case 'sc-prep': { const c = songCard.cur; miniStop(); closeSheet(); return A.playAny(c.t, c.a); }
+      case 'sc-app': { const c = songCard.cur; miniStop(); closeSheet(); return askApp(c.t, c.a, A.findSong(c.t, c.a)); }
       case 'sc-find': { const c = songCard.cur; closeSheet(); return noAI(c.t, c.a); }
       case 'ask-copy': { try { await navigator.clipboard.writeText(askApp.cur.pr); A.toast('Petición copiada. Pégala en tu app de IA.'); } catch (err) { A.toast('No pude copiar; usa el botón “Abrir en Claude”.'); } return; }
       case 'ask-go': { const j = A.parseJSONLoose($('#ask-x').value), c = askApp.cur || {}; const s2 = A.songFromJSON(j, c.t, c.a);
         if (!s2) return A.toast('No encontré una canción en lo que pegaste. Copia todo el bloque de código que respondió la IA.', 5000);
         if (s2.mismatch) return A.toast(`Eso es “${s2.got}”, no “${c.t}”. Pídele a la IA la canción exacta.`, 5000);
-        S().mySongs = (S().mySongs || []).filter(x => !(x.t.toLowerCase() === s2.t.toLowerCase() && x.full)).concat(s2); A.save(); closeSheet(); A.toast('¡Lista! “' + s2.t + '” quedó en Mis canciones.'); window.Player.song(s2); return; }
+        (S().mySongs || []).filter(x => x.t.toLowerCase() === s2.t.toLowerCase() && x.full).forEach(x => { S().deleted = Object.assign({}, S().deleted, { [x.id]: Date.now() }); }); S().mySongs = (S().mySongs || []).filter(x => !(x.t.toLowerCase() === s2.t.toLowerCase() && x.full)).concat(s2); A.save(); closeSheet(); A.toast('¡Lista! “' + s2.t + '” quedó en Mis canciones.'); window.Player.song(s2); return; }
       case 'voz-open': return openVoz();
       case 'voz-off': Voz.set(null); A.fixTutor(); A.save(); A.toast('Clave de voz quitada.'); return viewProfile('tutor');
       case 'ai-off': MyAI.set(null); aiSel = null; A.toast('IA desconectada de este dispositivo.'); return refreshAI();
@@ -658,5 +678,5 @@
   document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.tvoice !== undefined) { const st = S().settings; st.tvoice = Object.assign({}, st.tvoice, { [e.target.dataset.tvoice]: e.target.value }); A.save(); A.resetVoices(); A.speak(U.TUTORS[e.target.dataset.tvoice].hi + '. Así suena mi voz.', e.target.dataset.tvoice); } if (e.target.id === 'set-auto') { S().settings.autoNext = e.target.checked; A.save(); } if (e.target.id === 'set-accent') { S().settings.accent = e.target.checked; A.save(); refreshVoz(); } if (e.target.id === 'set-voice') { S().settings.voice = e.target.checked; if (!e.target.checked) A.hush(); A.save(); } if (e.target.id === 'm-file' && e.target.files.length) musicFiles([...e.target.files]); });
   document.addEventListener('submit', e => { if (e.target.id === 'askf') { e.preventDefault(); const q = $('#ask').value.trim(); if (q) { $('#ask').value = ''; ask(q); } } });
 
-  window.Views = { askApp, render, noAI, fab, spotifySetup, _ob: (n) => { OB.step = n; onboarding(); } };
+  window.Views = { miniHTML, miniWire, miniStop, askApp, render, noAI, fab, spotifySetup, _ob: (n) => { OB.step = n; onboarding(); } };
 }

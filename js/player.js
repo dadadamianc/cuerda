@@ -70,8 +70,8 @@
     const info = await Covers.info(so.t, so.a);
     if (!document.body.contains(box)) return;
     if (!info) { box.innerHTML = '<span class="small mut">No encontré la grabación aquí; ábrela en Spotify o YouTube.</span>'; return; }
-    box.innerHTML = info.apple ? `<iframe allow="autoplay *; encrypted-media *; clipboard-write" height="175" style="width:100%;max-width:660px;overflow:hidden;border-radius:14px;border:0" sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-top-navigation-by-user-activation" src="${info.apple}" loading="lazy"></iframe>` :
-      info.preview ? `<div class="row">${info.art ? `<img src="${info.art}" alt="" width="64" height="64" style="border-radius:12px">` : ''}<div><b>${esc(info.t || so.t)}</b><br><span class="small mut">${esc(info.a || so.a)} · fragmento de 30 s</span></div></div><audio controls preload="none" src="${info.preview}" style="width:100%;margin-top:8px"></audio>` : '<span class="small mut">Ábrela en Spotify o YouTube.</span>';
+    if (info.preview) { box.innerHTML = window.Views.miniHTML(info, 'Un pedacito de la original') + (info.apple ? `<a class="small" href="${info.apple.replace('embed.music', 'music')}" target="_blank" rel="noopener">Escucharla completa en Apple Music ↗</a>` : ''); window.Views.miniWire(box, false); }
+    else box.innerHTML = '<span class="small mut">Ábrela en Spotify o YouTube.</span>';
   }
   const songKey = so => (String(so.t || '') + '|' + String(so.a || '')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
   P.songKey = songKey;
@@ -604,7 +604,7 @@
     const rec = so.riff ? { capo: 0 } : M.bestCapo(uniq);
     let capo = rec.capo, speed = 100, useMic = true, backing = A.S.settings.songBack || 'bajo', phones = !!A.S.settings.phones, metro = true, sch = null, raf = null, unl = null;
     const q = encodeURIComponent(so.t + ' ' + so.a);
-    const quit = () => { if (sch) sch.stop(); cancelAnimationFrame(raf); if (unl) unl(); g.remove(); A.track(false); if (!wasActive) { P.active = false; A.render(); } else window.Views.fab(); };
+    const quit = () => { window.Views.miniStop(); if (sch) sch.stop(); cancelAnimationFrame(raf); if (unl) unl(); g.remove(); A.track(false); if (!wasActive) { P.active = false; A.render(); } else window.Views.fab(); };
     function setup() {
       const shapes = uniq.map(c => M.transpose(c, -capo));
       g.innerHTML = `<div class="gtop"><button class="x" data-q aria-label="Cerrar">×</button><h3>${esc(so.t)} <span class="mut small">· ${esc(so.a)}</span></h3></div>
@@ -644,7 +644,7 @@
       $('#uphones', g).onchange = e => { phones = e.target.checked; A.S.settings.phones = phones; A.save(); bkNote(); }; bkNote();
       $('#umet', g).onchange = e => metro = e.target.checked;
       origPlayer($('#origp', g), so);
-      if ($('#gdel', g)) $('#gdel', g).onclick = () => { if (!confirm('¿Quitar “' + so.t + '” de Mis canciones? Sus puntos también se quitan.')) return; A.S.mySongs = (A.S.mySongs || []).filter(x => x.id !== so.id); A.dropXP('S:' + songKey(so)); A.save(); A.toast('Canción quitada.'); quit(); };
+      if ($('#gdel', g)) $('#gdel', g).onclick = () => { if (!confirm('¿Quitar “' + so.t + '” de Mis canciones? Sus puntos también se quitan.')) return; A.S.deleted = Object.assign({}, A.S.deleted, { [so.id]: Date.now() }); A.S.mySongs = (A.S.mySongs || []).filter(x => x.id !== so.id); A.dropXP('S:' + songKey(so)); A.save(); A.toast('Canción quitada.'); quit(); };
       if ($('#gask', g)) $('#gask', g).onclick = () => { quit(); window.Views.askApp(so.t, so.a, so); };
       let lyCapo = 0; const setLyC = c => { lyCapo = c; $$('[data-lyc]', g).forEach(b => b.setAttribute('aria-pressed', +b.dataset.lyc === c)); };
       $$('[data-lyc]', g).forEach(b => b.onclick = () => setLyC(+b.dataset.lyc));
@@ -667,6 +667,7 @@
       $('#mlisten', g).onclick = () => { useMic = false; play(); };
     }
     function play() {
+      window.Views.miniStop();
       if (useMic && backing === 'guitarra' && !phones) { useMic = false; A.toast('Con la guitarra guía sonando por el parlante no cuento puntos. Usa audífonos o el modo “Bajo y pulso”.', 5000); }
       const bpb = so.bpb || 4, bpm = so.bpm * speed / 100, pat = so.strum || 'D.DU.UDU';
       // Eventos: acordes por compás o notas del riff

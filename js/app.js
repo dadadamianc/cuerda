@@ -9,6 +9,7 @@
   const today = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const KEY = 'cuerda.v1';
+  const DEV = (() => { try { let d = localStorage.getItem('cuerda.dev'); if (!d) { d = 'd' + Math.random().toString(36).slice(2, 10); localStorage.setItem('cuerda.dev', d); } return d; } catch (e) { return 'd0'; } })();
   const fresh = () => ({ v: 2, profile: null, prog: { done: {}, start: 0, xp: 0, days: {}, secs: {}, best: {}, changes: {}, ear: { ok: 0, n: 0 } },
     settings: { voice: true, rate: 1, tutor: 'lia', skin: 'cuerda', sens: 1, tuning: 'Estándar (Mi La Re Sol Si Mi)' },
     taste: { genres: [], artists: [], wish: [], hist: { top: [], recent: [], artists: [] }, sources: [], recs: null, artSongs: [] }, mySongs: [], updatedAt: 0 });
@@ -16,18 +17,70 @@
   const norm = d => { const f = fresh(); const s = Object.assign(f, d); s.taste = Object.assign(fresh().taste, d.taste || {}); s.settings = Object.assign(f.settings, d.settings || {}); if (!TH.T[s.settings.skin]) s.settings.skin = 'cuerda'; if (!U.TUTORS[s.settings.tutor]) s.settings.tutor = 'lia'; return s; };
   try { const raw = localStorage.getItem(KEY); if (raw) S = norm(JSON.parse(raw)); } catch (e) { }
 
-  /* ---------- Guardado ---------- */
+  /* ---------- Guardado y sincronización entre dispositivos ---------- */
+  // Une dos copias de la cuenta sin perder nada: canciones, progreso, minutos y puntos de todos tus dispositivos.
+  function mergeState(a, b) {
+    if (!b) return a; if (!a) return b;
+    const has = x => !!(x && x.profile && x.profile.name), newer = (b.updatedAt || 0) > (a.updatedAt || 0) ? b : a;
+    const out = JSON.parse(JSON.stringify(newer));
+    if (!has(out)) out.profile = has(a) ? a.profile : b.profile;
+    const P = out.prog = out.prog || {}, pa = a.prog || {}, pb = b.prog || {};
+    const maxMap = (x, y) => { const o = Object.assign({}, x || {}); Object.entries(y || {}).forEach(([k, v]) => { if (typeof v === 'number') o[k] = Math.max(o[k] || 0, v); else if (!(k in o)) o[k] = v; }); return o; };
+    P.done = Object.assign({}, pb.done || {}, pa.done || {});
+    P.start = Math.max(pa.start || 0, pb.start || 0);
+    P.best = maxMap(pa.best, pb.best); P.changes = maxMap(pa.changes, pb.changes);
+    P.ledger = Object.assign({}, pa.ledger || {}); Object.entries(pb.ledger || {}).forEach(([k, v]) => { if (!P.ledger[k] || (v.xp || 0) > (P.ledger[k].xp || 0)) P.ledger[k] = v; });
+    P.lxp = Object.assign({}, pa.lxp || {}); Object.entries(pb.lxp || {}).forEach(([k, v]) => { if (!P.lxp[k] || (v.xp || 0) > (P.lxp[k].xp || 0)) P.lxp[k] = v; });
+    P.days = {}; [pa.days || {}, pb.days || {}].forEach(D => Object.entries(D).forEach(([k, v]) => { const c = P.days[k] || { xp: 0, les: 0 }; P.days[k] = { xp: Math.max(c.xp || 0, v.xp || 0), les: Math.max(c.les || 0, v.les || 0) }; }));
+    // Minutos: cada dispositivo lleva su cuenta y se suman
+    P.dsecs = {}; [pa.dsecs || {}, pb.dsecs || {}].forEach(D => Object.entries(D).forEach(([dev, days]) => { P.dsecs[dev] = maxMap(P.dsecs[dev], days); }));
+    P.ear = maxMap(pa.ear, pb.ear); P.xpv2 = pa.xpv2 || pb.xpv2;
+    // Canciones: todas las de ambos lados, menos las que quitaste
+    const del = Object.assign({}, a.deleted || {}, b.deleted || {}); out.deleted = del;
+    const songs = {}; [...(a.mySongs || []), ...(b.mySongs || [])].forEach(x => { if (x && x.id && !del[x.id]) { const o = songs[x.id]; if (!o || (x.sec || []).some(z => z[4]) && !(o.sec || []).some(z => z[4])) songs[x.id] = x; } });
+    out.mySongs = Object.values(songs);
+    // Gustos: listas unidas; recomendaciones, las más nuevas
+    const ta = a.taste || {}, tb = b.taste || {}, T = out.taste = out.taste || {};
+    ['sources', 'artSongs'].forEach(k => { T[k] = [...new Set([...(ta[k] || []), ...(tb[k] || [])].map(x => typeof x === 'string' ? x : JSON.stringify(x)))].map(x => { try { return x[0] === '{' ? JSON.parse(x) : x; } catch (e) { return x; } }); });
+    const ra = ta.recs, rb = tb.recs; T.recs = !ra ? rb : !rb ? ra : (ra.at || 0) > (rb.at || 0) ? ra : rb;
+    const sa = a.spotify, sb = b.spotify; out.spotify = !sa ? sb : !sb ? sa : (sa.at || 0) >= (sb.at || 0) ? sa : sb;
+    out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
+    return out;
+  }
+  function recomputeSecs() {
+    const P = S.prog; P.dsecs = P.dsecs || {};
+    if (!P.secsv2) { if (Object.keys(P.secs || {}).length) P.dsecs.legacy = Object.assign({}, P.dsecs.legacy || {}, P.secs); P.secsv2 = 1; }
+    const tot = {}; Object.values(P.dsecs).forEach(days => Object.entries(days || {}).forEach(([d, v]) => tot[d] = (tot[d] || 0) + v)); P.secs = tot;
+  }
   const Store = {
-    remote: null, writing: false, pending: false, timer: null,
+    remote: null, writing: false, pending: false, timer: null, lastWrite: 0,
     saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } },
-    save() { S.updatedAt = Date.now(); Store.saveLocal(); clearTimeout(Store.timer); Store.timer = setTimeout(Store.flush, 1500); },
+    save() { S.updatedAt = Date.now(); Store.saveLocal(); clearTimeout(Store.timer); Store.timer = setTimeout(Store.flush, 1200); },
     async flush() {
       if (!Store.remote) return; if (Store.writing) { Store.pending = true; return; }
-      Store.writing = true; try { await Store.remote.set(JSON.parse(JSON.stringify(S))); } catch (e) { console.warn('nube', e); }
+      Store.writing = true;
+      try {
+        // Antes de escribir, unimos con lo que haya en la nube (por si otro dispositivo guardó algo)
+        if (Store.remote.get) { const d = await Store.remote.get(); if (d) Store.absorb(d, true); }
+        Store.lastWrite = S.updatedAt; await Store.remote.set(JSON.parse(JSON.stringify(S)));
+      } catch (e) { console.warn('nube', e); }
       Store.writing = false; if (Store.pending) { Store.pending = false; Store.flush(); }
     },
-    adopt(d) { const has = x => !!(x && x.profile && x.profile.name); if (d && ((has(d) && !has(S)) || (d.updatedAt > (S.updatedAt || 0) && (has(d) || !has(S))))) { S = norm(d); try { migrateXP(); } catch (e) { } Store.saveLocal(); return true; } return false; }
+    // Une lo que llegó de la nube con lo de este dispositivo
+    absorb(d, quiet) {
+      if (!d) return false; const before = JSON.stringify([S.mySongs, S.prog.done, S.prog.ledger, S.prog.dsecs, S.settings, S.profile, S.taste && S.taste.recs && S.taste.recs.at]);
+      const has = x => !!(x && x.profile && x.profile.name);
+      S = norm(has(S) ? mergeState(S, d) : d); try { recomputeSecs(); migrateXP(); recomputeXP(); } catch (e) { }
+      Store.saveLocal();
+      const changed = before !== JSON.stringify([S.mySongs, S.prog.done, S.prog.ledger, S.prog.dsecs, S.settings, S.profile, S.taste && S.taste.recs && S.taste.recs.at]);
+      if (changed && !quiet) softRender();
+      return changed;
+    },
+    adopt(d) { const had = !!(S.profile && S.profile.name); const ch = Store.absorb(d, true); return ch || (!had && !!(S.profile && S.profile.name)); }
   };
+  // Vuelve a pintar sin interrumpir: nunca en medio de una lección, canción o mientras escribes
+  let softT = null;
+  function softRender() { clearTimeout(softT); softT = setTimeout(() => { const a = document.activeElement; if ((window.Player && Player.active) || document.querySelector('.sheet,.prep,.game') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return softRender(); if (TH && S.settings) TH.apply(S.settings.skin); render(); }, 600); }
   async function initClaude() {
     if (!IN_CLAUDE) return;
     const [db, user, tts, dict, sample] = await Promise.all(['db', 'user', 'tts', 'dictation', 'sample'].map(n => window.claude.use(n).catch(() => null)));
@@ -37,7 +90,7 @@
       try {
         const id = await user.id();
         if (id) {
-          const ref = db.doc('data/users/' + id + '/state'); Store.remote = { set: d => ref.set(d) }; caps.cloud = 'tu cuenta de Claude';
+          const ref = db.doc('data/users/' + id + '/state'); Store.remote = { set: d => ref.set(d), get: async () => { const sn = await ref.get(); return sn && sn.exists ? sn.data() : null; } }; caps.cloud = 'tu cuenta de Claude';
           const snap = await Promise.race([ref.get(), new Promise(r => setTimeout(() => r(null), 10000))]);
           if (snap && snap.exists) Store.adopt(snap.data()); else if (S.profile) Store.flush();
         }
@@ -55,8 +108,11 @@
       let done; FB.loaded = new Promise(r => done = r);
       FB.auth.onAuthStateChanged(async u => {
         FB.user = u; if (!u) { Store.remote = null; done(); return; }
-        const ref = FB.db.collection('cuerda_users').doc(u.uid); Store.remote = { set: d => ref.set(d) }; caps.cloud = u.email || 'Google';
-        try { const snap = await ref.get(); if (snap.exists) Store.adopt(snap.data()); else if (S.profile && S.profile.name) Store.flush(); } catch (e) { }
+        const ref = FB.db.collection('cuerda_users').doc(u.uid); Store.remote = { set: d => ref.set(d), get: async () => { try { const sn = await ref.get({ source: 'server' }); return sn.exists ? sn.data() : null; } catch (e) { return null; } } }; caps.cloud = u.email || 'Google';
+        try { const snap = await ref.get(); if (snap.exists) { Store.adopt(snap.data()); Store.flush(); } else if (S.profile && S.profile.name) Store.flush(); } catch (e) { }
+        // En vivo: lo que hagas en otro dispositivo aparece aquí solo
+        if (FB.unsub) FB.unsub();
+        FB.unsub = ref.onSnapshot(sn => { if (!sn.exists || sn.metadata.hasPendingWrites) return; const d = sn.data(); if (d && d.updatedAt && d.updatedAt !== Store.lastWrite) Store.absorb(d); }, () => { });
         done(); FB.loaded = Promise.resolve();
         render();
       });
@@ -242,7 +298,7 @@
   }
 
   let practicing = 0;
-  setInterval(() => { if (practicing > 0 && document.visibilityState === 'visible') { const d = today(); S.prog.secs[d] = (S.prog.secs[d] || 0) + 5; if (S.prog.secs[d] % 60 === 0) Store.save(); } }, 5000);
+  setInterval(() => { if (practicing > 0 && document.visibilityState === 'visible') { const d = today(), P = S.prog; P.dsecs = P.dsecs || {}; const my = P.dsecs[DEV] = P.dsecs[DEV] || {}; my[d] = (my[d] || 0) + 5; P.secs[d] = (P.secs[d] || 0) + 5; if (my[d] % 60 === 0) Store.save(); } }, 5000);
   const track = on => { practicing = Math.max(0, practicing + (on ? 1 : -1)); if (!on) Store.save(); };
   function toast(t, ms = 2800) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), ms); }
   function confetti() {
@@ -303,8 +359,8 @@
   const findSong = (t, a) => { const m = allSongs().filter(s => low(s.t) === low(t) && (!a || !s.a || low(s.a).includes(low(a).split(' ')[0]) || low(a).includes(low(s.a).split(' ')[0]))); return m.find(x => x.full) || m[0]; };
   function songScore(s) {
     let sc = 0; const g = S.taste.genres.map(low).join(' '), a = S.taste.artists.map(low);
-    s.g.forEach(x => { if (g.includes(low(x))) sc += 3; });
-    if (a.some(x => x && low(s.a).includes(x))) sc += 6; if (s.mine) sc += 5;
+    (s.g || []).forEach(x => { if (g.includes(low(x))) sc += 3; });
+    if (a.some(x => x && low(s.a || "").includes(x))) sc += 6; if (s.mine) sc += 5;
     const lvl = LES[Math.min(curIndex(), LES.length - 1)].lvl; if (s.lvl <= lvl) sc += 2; if (s.lvl > lvl + 1) sc -= 3;
     return sc;
   }
@@ -362,6 +418,7 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
     box.remove();
     if (s && s.mismatch) return have ? window.Player.song(have) : null;
     if (!s) return have ? window.Player.song(have) : window.Views.noAI(t, a, true);
+    (S.mySongs || []).filter(x => low(x.t) === low(s.t) && x.full).forEach(x => { S.deleted = Object.assign({}, S.deleted, { [x.id]: Date.now() }); });
     S.mySongs = (S.mySongs || []).filter(x => !(low(x.t) === low(s.t) && x.full)).concat(s); Store.save(); window.Player.song(s);
   }
   // Lee una hoja de acordes pegada por la persona (acordes encima de la letra, o formato [C]palabra).
@@ -442,8 +499,8 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
   }
 
   window.App = { get S() { return S; }, set S(v) { S = v; }, fresh, Store, save: () => Store.save(), say, speak, hush, coach, toast, confetti, addXP, completeLesson, track, ensureMic, songById, allSongs, findSong, playAny, songScore, parseSheet,
-    award, dropXP, recomputeXP, aiSong, songPrompt, songFromJSON, parseJSONLoose: t => { t = String(t || '').replace(/^```(?:json)?/im, '').replace(/```\s*$/m, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; } }, beginSession, endSession, repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
+    mergeState, award, dropXP, recomputeXP, DEV, aiSong, songPrompt, songFromJSON, parseJSONLoose: t => { t = String(t || '').replace(/^```(?:json)?/im, '').replace(/```\s*$/m, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; } }, beginSession, endSession, repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
     render: () => render() };
   function render() { window.Views && window.Views.render(); }
-  window.addEventListener('DOMContentLoaded', () => { migrateXP(); fixTutor(); TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });
+  window.addEventListener('DOMContentLoaded', () => { recomputeSecs(); migrateXP(); fixTutor(); TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });
 }
