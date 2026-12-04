@@ -316,35 +316,46 @@
     ['oido', 'Oído', 'ear', 'Juegos para tu oído', 'Juegos cortos para reconocer sonidos: si un acorde es mayor o menor, la distancia entre notas y si una nota sube o baja.', ['Escucha el sonido (puedes repetirlo).', 'Elige tu respuesta.', 'Juega un ratito cada día: el oído se entrena como un músculo.'], 'Un buen oído te deja sacar canciones sin buscar acordes, afinar mejor e improvisar.'],
     ['capo', 'Calculadora de capo', 'capo', '¿Dónde poner el capo?', 'El capo es una pinza que aprieta todas las cuerdas en un traste y sube el sonido de la guitarra. Esta calculadora te dice en qué traste ponerlo para tocar una canción con acordes fáciles.', ['Escribe los acordes de la canción (por ejemplo Bm G D A).', 'Mira la fila recomendada: capo y formas fáciles.', 'Pon el capo en ese traste y toca las formas que te muestra.'], 'Te ahorra acordes difíciles con cejilla y te deja tocar en el tono original de la canción o en el tono de tu voz.']
   ];
+  // Animación pequeña para cada herramienta
+  function toolArt(k) { const S2 = window.Scenes && Scenes.S; if (!S2) return ''; try { return k === 'afinador' ? S2.tune() : k === 'acordes' ? S2.swap('G', 'C') : k === 'metronomo' ? S2.rhythm() : k === 'capo' ? S2.capo() : S2.notes(); } catch (e) { return ''; } }
   function viewTools(sub) {
     const t = TOOLS.find(x => x[0] === sub) || TOOLS[0];
     shell('herramientas', `<h1>Herramientas</h1><div class="tabs">${TOOLS.map(x => `<a class="chip" href="#herramientas-${x[0]}" aria-pressed="${x === t}">${U.icon(x[2])}${x[1]}</a>`).join('')}</div>
       <section class="explain2"><div class="ex-head"><div class="ex-ico">${U.icon(t[2])}</div><h2>${t[1]}</h2><p>${t[4]}</p></div>
         <div class="ex-cols"><div class="ex-col"><h4>Cómo se usa</h4><div class="ex-steps">${t[5].map((x, i) => `<div class="ex-step"><b>${i + 1}</b><span>${x}</span></div>`).join('')}</div></div>
-        <div class="ex-col"><h4>Para qué te sirve</h4><p>${t[6]}</p></div></div></section>
+        <div class="ex-col ex-why"><h4>Para qué te sirve</h4><p>${t[6]}</p><div class="ex-art">${toolArt(t[0])}</div></div></div></section>
       <div id="toolbox"></div>`);
+    const ea = $('.ex-art'); if (ea && window.Scenes) { const lit = Scenes.wire(ea, ''); lit(1); }
     window.Player.tool(t[0], $('#toolbox'));
   }
 
   /* ================= PROGRESO ================= */
+  let calOff = 0;
   function viewProgress() {
-    const s = S(), weeks = window.innerWidth < 520 ? 15 : window.innerWidth < 900 ? 26 : 30;
-    const start = new Date(); start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - (weeks - 1) * 7);
-    const cells = [], months = [];
-    for (let w = 0; w < weeks; w++) for (let d = 0; d < 7; d++) {
-      const x = new Date(start); x.setDate(start.getDate() + w * 7 + d); const k = A.today(x), fut = x > new Date();
-      const mins = (s.prog.secs[k] || 0) / 60, r = s.prog.days[k];
-      const v = fut ? -1 : A.dayMet(k) ? (mins >= A.goalMin() * 1.5 ? 3 : 2) : (mins > 0 || (r && r.xp) ? 1 : 0);
-      cells.push(`<i class="h${v}" style="grid-column:${w + 2};grid-row:${d + 2}" title="${k}${v > 0 ? ' · ' + Math.round(mins) + ' min' : ''}"></i>`);
-      if (d === 0 && x.getDate() <= 7) months.push(`<span style="grid-column:${w + 2} / span 3;grid-row:1">${x.toLocaleDateString('es', { month: 'short' })}</span>`);
+    const s = S();
+    // Calendario del mes: empieza el mes en que comenzaste, no meses vacíos de antes
+    const keys = [...Object.keys(s.prog.secs || {}), ...Object.keys(s.prog.days || {}), ...Object.values(s.prog.done || {}).map(x => x && x.d)].filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k || '')).sort();
+    const first = keys[0] ? new Date(keys[0] + 'T12:00') : new Date(), now = new Date();
+    const minOff = (first.getFullYear() - now.getFullYear()) * 12 + first.getMonth() - now.getMonth();
+    calOff = Math.max(minOff, Math.min(0, calOff));
+    const mDate = new Date(now.getFullYear(), now.getMonth() + calOff, 1), dim = new Date(mDate.getFullYear(), mDate.getMonth() + 1, 0).getDate(), lead = (mDate.getDay() + 6) % 7;
+    const cal = []; let practiced = 0, monthMin = 0;
+    for (let d = 1; d <= dim; d++) {
+      const x = new Date(mDate.getFullYear(), mDate.getMonth(), d, 12), k = A.today(x), fut = k > A.today(), before = keys[0] && k < keys[0];
+      const mins = (s.prog.secs[k] || 0) / 60, r = s.prog.days[k], les = Object.values(s.prog.done || {}).filter(v => v && v.d === k).length;
+      const v = fut || before ? -1 : A.dayMet(k) ? (mins >= A.goalMin() * 1.5 ? 3 : 2) : (mins > 0 || (r && r.xp) ? 1 : 0);
+      if (v > 0) { practiced++; monthMin += mins; }
+      cal.push(`<div class="cd h${v} ${k === A.today() ? 'today' : ''}" style="${d === 1 ? 'grid-column-start:' + (lead + 1) : ''}" title="${v > 0 ? Math.round(mins) + ' min' + (les ? ' · ' + les + ' lección' + (les > 1 ? 'es' : '') : '') : ''}"><b>${d}</b>${v > 0 ? `<small>${Math.round(mins)}′</small>` : ''}${les ? '<i class="ld"></i>' : ''}</div>`);
     }
-    const days = ['L', '', 'M', '', 'V', '', 'D'].map((x, i) => `<span class="dl" style="grid-column:1;grid-row:${i + 2}">${x}</span>`).join('');
+    const mName = mDate.toLocaleDateString('es', { month: 'long', year: 'numeric' });
     const sk = s.prog.skill || {}, names = { acordes: 'Acordes', ritmo: 'Ritmo', teoria: 'Teoría', tecnica: 'Técnica', oido: 'Oído', repertorio: 'Repertorio', creatividad: 'Creatividad' };
     const mx = Math.max(100, ...Object.values(sk)), total = Math.round(Object.values(s.prog.secs).reduce((a, b) => a + b, 0) / 60), lv = LES[Math.min(A.curIndex(), LES.length - 1)].lvl, st = A.streak();
     shell('progreso', `<h1>Tu progreso</h1>
       <div class="stats big">${[[st, st === 1 ? 'día de racha' : 'días de racha'], [Object.keys(s.prog.done).length + '/' + LES.length, 'lecciones'], [total, 'minutos tocados'], [lv, 'nivel actual'], [s.prog.xp, 'puntos']].map((x, i) => `<div class="stat s${i % 3 + 1}"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>
-      <section class="card" style="margin-top:16px"><div class="neckhead"><div><h2>Tu práctica día a día</h2><span class="small mut">Últimas ${weeks} semanas. Cada cuadro es un día: más color, más práctica.</span></div><div class="legend">Menos ${[0, 1, 2, 3].map(v => `<i class="h${v}"></i>`).join('')} Más</div></div>
-        <div class="heat" style="grid-template-columns:22px repeat(${weeks},minmax(0,1fr))">${months.join('')}${days}${cells.join('')}</div></section>
+      <section class="card calcard" style="margin-top:16px"><div class="neckhead"><div><h2>Tu práctica día a día</h2><span class="small mut">Desde que empezaste${keys[0] ? ' (' + first.toLocaleDateString('es', { day: 'numeric', month: 'long' }) + ')' : ''}. ${practiced} ${practiced === 1 ? 'día' : 'días'} con práctica este mes · ${Math.round(monthMin)} min.</span></div><div class="legend">Menos ${[0, 1, 2, 3].map(v => `<i class="h${v}"></i>`).join('')} Más</div></div>
+        <div class="calnav"><button class="x" data-cal="-1" ${calOff <= minOff ? 'disabled' : ''} aria-label="Mes anterior">‹</button><b>${mName.charAt(0).toUpperCase() + mName.slice(1)}</b><button class="x" data-cal="1" ${calOff >= 0 ? 'disabled' : ''} aria-label="Mes siguiente">›</button></div>
+        <div class="calg">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span class="cw">${x}</span>`).join('')}${cal.join('')}</div>
+        <p class="tiny mut" style="text-align:center;margin-top:8px">El número pequeño son los minutos de ese día · el punto marca un día del curso completado.</p></section>
       <div class="grid two" style="margin-top:16px">
         <section class="card skills"><h2>Habilidades</h2>${Object.entries(names).map(([k, n]) => `<div class="r"><span>${n}</span><div class="bar"><i style="width:${(sk[k] || 0) / mx * 100}%"></i></div><span>${sk[k] || 0}</span></div>`).join('')}</section>
         <section class="card"><h2>Récords</h2>${Object.keys(s.prog.changes).length ? Object.entries(s.prog.changes).map(([k, v]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>Cambios ${esc(k.replace('-', ' ↔ '))}</span><b>${v} / min</b></div>`).join('') : '<p class="mut">Tus récords de cambios de acordes aparecerán aquí.</p>'}
@@ -493,8 +504,10 @@
       };
     } catch (e) { }
   }
-  setTimeout(checkUpdate, 2500); setInterval(checkUpdate, 3 * 60 * 1000);
+  // Busca actualizaciones al abrir, cada minuto, al volver a la app y al recuperar internet
+  setTimeout(checkUpdate, 2500); setInterval(checkUpdate, 60 * 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+  ['focus', 'online', 'pageshow'].forEach(ev => window.addEventListener(ev, () => setTimeout(checkUpdate, 500)));
   function changesHTML() { return (window.CUERDA_CHANGES || []).map(([v, t, list], i) => `<section class="card ver ${i === 0 ? 'now' : ''}"><div class="row" style="justify-content:space-between"><h3>Versión ${esc(v)} · ${esc(t)}</h3>${i === 0 ? '<span class="badge ready">La que tienes</span>' : ''}</div><ul>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>`).join(''); }
 
   /* ================= RUTAS Y EVENTOS ================= */
@@ -562,6 +575,7 @@
     if (ds.voice !== undefined) { A.Voice.toggle(); return; }
     if (ds.ask) { ask(ds.ask); return; }
     if (ds.aip) { aiSel = ds.aip; aiMsg = ''; refreshAI(); return; }
+    if (ds.cal) { calOff += +ds.cal; return viewProgress(); }
     if (ds.vozp) { vozSel = ds.vozp; vozMsg = ''; refreshVoz(); return; }
     if (ds.copy) { try { await navigator.clipboard.writeText(ds.copy); A.toast('Copiado'); } catch (err) { A.toast('Selecciona el texto y cópialo.'); } return; }
     switch (ds.act) {

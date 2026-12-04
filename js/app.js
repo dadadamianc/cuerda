@@ -339,17 +339,30 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
     if (!s) return have ? window.Player.song(have) : window.Views.noAI(t, a, true);
     S.mySongs = (S.mySongs || []).filter(x => !(low(x.t) === low(s.t) && x.full)).concat(s); Store.save(); window.Player.song(s);
   }
+  // Lee una hoja de acordes pegada por la persona (acordes encima de la letra, o formato [C]palabra).
+  // Cada acorde es un compás y guarda el pedazo de letra que va con él, para mostrarlo en el momento justo.
   function parseSheet(txt) {
     const RE = /^[A-G][#b]?(m|maj7|maj9|M7|m7|m9|m6|7|9|11|13|6|5|sus2|sus4|sus|dim|dim7|aug|add9|add2|7sus4|m7b5|madd9|6\/9)?(\([^)]*\))?(\/[A-G][#b]?)?$/;
-    const sec = []; let cur = null;
-    txt.split('\n').forEach(line => {
-      const head = /^\s*\[([^\]]+)\]|^\s*(intro|verso|estrofa|coro|puente|pre-?coro|outro|final|verse|chorus|bridge|solo)\s*:?\s*$/i.exec(line);
-      if (head) { cur = [(head[1] || head[2]).trim(), []]; sec.push(cur); return; }
-      const toks = line.replace(/[|]/g, ' ').trim().split(/\s+/).filter(Boolean); if (!toks.length) return;
-      const ch = toks.filter(t => RE.test(t)); if (ch.length / toks.length >= 0.7) { if (!cur) { cur = ['Canción', []]; sec.push(cur); } cur[1].push(...ch); }
-    });
-    return sec.filter(s => s[1].length).map(s => [s[0], s[1].slice(0, 64).join(' ')]);
+    const isChordLine = l => { const t = l.replace(/[|]/g, ' ').trim().split(/\s+/).filter(Boolean); return t.length && t.filter(x => RE.test(x)).length / t.length >= 0.7; };
+    const sec = []; let cur = null; const lines = String(txt || '').replace(/\r/g, '').split('\n');
+    const push = (c, ly) => { if (!cur) { cur = ['Canción', [], []]; sec.push(cur); } cur[1].push(c); cur[2].push((ly || '').replace(/\s+/g, ' ').trim()); };
+    for (let n = 0; n < lines.length; n++) {
+      const line = lines[n];
+      const head = /^\s*\[([^\]]+)\]\s*$|^\s*(intro|verso|estrofa|coro|puente|pre-?coro|outro|final|verse|chorus|bridge|solo|interludio)[^a-z]*\s*:?\s*$/i.exec(line);
+      if (head && !RE.test((head[1] || '').trim())) { cur = [(head[1] || head[2]).trim().replace(/:$/, ''), [], []]; sec.push(cur); continue; }
+      if (/\[[A-G][^\]]*\]/.test(line)) { // formato ChordPro: [C]Hola [G]mundo
+        const parts = line.split(/\[([^\]]+)\]/); for (let k = 1; k < parts.length; k += 2) if (RE.test(parts[k].trim())) push(parts[k].trim(), parts[k + 1]); continue; }
+      if (isChordLine(line)) {
+        const pos = []; line.replace(/\S+/g, (m, at) => { if (RE.test(m)) pos.push([m, at]); return m; });
+        const ly = lines[n + 1] !== undefined && lines[n + 1].trim() && !isChordLine(lines[n + 1]) && !/^\s*\[/.test(lines[n + 1]) ? lines[++n] : '';
+        // el corte se mueve al inicio de la palabra para no partirla
+        const cut = at => { if (!ly || at <= 0 || at >= ly.length) return at; if (/\S/.test(ly[at]) && /\S/.test(ly[at - 1])) { const b = ly.lastIndexOf(' ', at); return b < 0 ? 0 : b + 1; } return at; };
+        pos.forEach(([c, at], k) => push(c, ly ? ly.slice(k === 0 ? 0 : cut(at), k + 1 < pos.length ? cut(pos[k + 1][1]) : undefined) : ''));
+      }
+    }
+    return sec.filter(s => s[1].length).map(s => { const ly = s[2].slice(0, 64); return [s[0], s[1].slice(0, 64).join(' '), undefined, undefined, ly.some(Boolean) ? ly : undefined]; });
   }
+
 
   /* ---------- Spotify en tu propia publicación (PKCE) ---------- */
   // El Client ID y la llave de Spotify se guardan en tu cuenta de Cuerda: en otro dispositivo ya queda conectado

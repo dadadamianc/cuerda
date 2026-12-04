@@ -72,9 +72,11 @@
   const stab = m => (/preview|exp|thinking|latest/i.test(m) ? 1 : 0);
   // Modelos de respaldo del mismo proveedor, por si el principal está saturado (error 503)
   function backups(c) {
-    const list = (c.models || []).filter(m => m !== c.model && !/(embed|tts|audio|image|live|vision|aqa|robotics|computer|learnlm|gemma|native)/i.test(m));
-    if (c.provider === 'gemini') { const f = list.filter(m => /flash/i.test(m)).sort((a, b) => stab(a) - stab(b) || (/lite/.test(b) - /lite/.test(a)) || (a < b ? 1 : -1)); return f.slice(0, 3); }
-    return [];
+    // Todos los modelos de texto disponibles, en orden de preferencia: si uno falla, se prueba el siguiente
+    const bad = /(embed|whisper|tts|audio|image|vision-preview|moderation|realtime|transcribe|dall|search|guard|aqa|robotics|computer|learnlm|live|native|-001$|instruct-)/i;
+    const list = (c.models || []).filter(m => m !== c.model && !bad.test(m) && (c.provider !== 'gemini' || /gemini/i.test(m)));
+    const rank = m => { const pr = P[c.provider].pref || []; const i = pr.findIndex(re => re.test(m)); return (i < 0 ? 50 : i) * 10 + stab(m); };
+    return list.sort((a, b) => rank(a) - rank(b) || (a < b ? 1 : -1)).slice(0, 6);
   }
   async function connect(provider, key) {
     const list = await listModels(provider, key);
@@ -122,6 +124,7 @@
     if (!text.trim()) throw Object.assign(new Error('vacío'), { status: 500 });
     if (!json) return text.trim();
     let v = parseJSON(text);
+    if (v === null || v === undefined) throw Object.assign(new Error('json'), { status: 500 });
     // json_object obliga a un objeto: si pedimos una lista, puede venir envuelta
     if (v && !Array.isArray(v) && /^\s*\[/.test(prompt.match(/Devuelve SOLO JSON[^:]*:\s*(.)/) ? prompt.match(/Devuelve SOLO JSON[^:]*:\s*(.)/)[1] : '')) { const arr = Object.values(v).find(Array.isArray); if (arr) v = arr; }
     return v;
@@ -134,15 +137,19 @@
   // Pregunta con reintento corto y modelos de respaldo si el principal está saturado
   async function ask(prompt, json, cfgIn, ms = 45000, o = {}) {
     const c = cfgIn || get(); if (!c) return null;
-    const tries = [c.model, c.model, ...backups(c)];
+    const tries = [c.model, ...backups(c)];
     let last;
     for (let i = 0; i < tries.length; i++) {
       try {
         const out = await one(prompt, json, Object.assign({}, c, { model: tries[i] }), ms, o);
-        if (!cfgIn && tries[i] !== c.model) { const s2 = get(); if (s2) { s2.model = tries[i]; s2.warn = ''; set(s2); } }
-        else if (!cfgIn && c.warn) { const s2 = get(); if (s2) { s2.warn = ''; set(s2); } }
+        // Si funcionó con otro modelo, ese queda como principal (cambio automático)
+        if (!cfgIn) { const s2 = get(); if (s2 && (s2.model !== tries[i] || s2.warn)) { s2.model = tries[i]; s2.warn = ''; set(s2); } }
         return out;
-      } catch (e) { last = e; if (!RETRY(e.status)) throw e; if (i === 0) await new Promise(r => setTimeout(r, 1200)); }
+      } catch (e) {
+        last = e;
+        if (e.status === 401 || (e.status === 403 && c.provider !== 'gemini')) throw e; // clave inválida: cambiar de modelo no sirve
+        if (i === 0 && (e.status === 503 || e.status === 500)) { await new Promise(r => setTimeout(r, 1000)); try { const out = await one(prompt, json, Object.assign({}, c, { model: tries[0] }), ms, o); return out; } catch (e2) { last = e2; } }
+      }
     }
     throw last;
   }

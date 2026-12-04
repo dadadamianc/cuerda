@@ -616,22 +616,27 @@
           <label class="lab">Formas que vas a tocar</label><div class="chords">${shapes.map(s => `<div class="chordcard">${U.chordSVG(s, { noTitle: true })}<div>${esc(s)}</div></div>`).join('')}</div></div>`}
         <div class="card"><label class="lab" for="spd">Velocidad: <span id="spv">${speed}</span>% · ${Math.round(so.bpm * speed / 100)} BPM</label><input type="range" id="spd" min="40" max="120" step="5" value="${speed}">
           <label class="lab">Acompañamiento mientras tocas</label>
-          <div class="row bkopts">${[['bajo', 'Bajo y pulso'], ['guitarra', 'Guitarra guía'], ['nada', 'Solo metrónomo']].map(([k, n]) => `<button class="chip" data-bk="${k}" aria-pressed="${backing === k}">${n}</button>`).join('')}</div>
+          <div class="row bkopts">${[['bajo', 'Banda: batería y bajo'], ['guitarra', 'Banda + guitarra guía'], ['nada', 'Solo metrónomo']].map(([k, n]) => `<button class="chip" data-bk="${k}" aria-pressed="${backing === k}">${n}</button>`).join('')}</div>
           <p class="small mut" id="bknote"></p>
           <label class="switch">Estoy usando audífonos<input type="checkbox" id="uphones" ${phones ? 'checked' : ''}></label>
           <label class="switch">Metrónomo<input type="checkbox" id="umet" ${metro ? 'checked' : ''}></label></div>
-        <div class="card orig"><b>Escucha la original</b><p class="small mut">Óyela antes de tocar (o con audífonos) para aprender el ritmo y dónde cambia cada acorde.</p><div id="origp" class="origp"><span class="small mut">Buscando la canción…</span></div>
+        ${!so.riff ? `<div class="card lyrc"><b>Letra con acordes ${so.sec.some(x => x[4]) ? '<span class="okline small">✓ agregada</span>' : ''}</b><p class="small mut">${so.sec.some(x => x[4]) ? 'Mientras tocas verás la letra con cada acorde encima de la palabra justa.' : 'Pega aquí la letra con acordes de esta canción (por ejemplo, copiada de tu página de acordes favorita). Mientras tocas, verás cada acorde encima de la palabra justa.'}</p>
+          <textarea class="inp" id="lyx" rows="5" placeholder="[Verso]\nG        D\nTexto de la letra aquí…"></textarea><div class="row"><button class="btn soft sm" id="lyok">Usar esta letra</button><a class="btn ghost sm" href="https://www.google.com/search?q=${q}+acordes+letra" target="_blank" rel="noopener">Buscar letra con acordes ↗</a></div></div>` : ''}
+        <div class="card orig"><b>Escucha la original</b><p class="small mut">Óyela antes de tocar para aprender el ritmo y dónde cambia cada acorde.</p><div id="origp" class="origp"><span class="small mut">Buscando la canción…</span></div>
           <div class="row"><a class="btn soft sm" href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener">Spotify ↗</a><a class="btn soft sm" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">YouTube ↗</a><a class="btn soft sm" href="https://www.musixmatch.com/search?query=${q}" target="_blank" rel="noopener">Ver la letra ↗</a></div>
-          <p class="tiny mut">La letra no se puede mostrar dentro de Cuerda por derechos de autor; ábrela en Musixmatch o en Spotify, que la muestran sincronizada.</p></div>
+          </div>
         <button class="btn" id="gstart" style="min-height:56px;font-size:18px">${U.icon('play')} ¡A tocar!</button></div></div>`;
       $('[data-q]', g).onclick = quit;
       $$('[data-capo]', g).forEach(b => b.onclick = () => { capo = +b.dataset.capo; setup(); });
       $('#spd', g).oninput = e => { speed = +e.target.value; $('#spv', g).textContent = speed; };
-      const bkNote = () => { const n = $('#bknote', g); if (n) n.textContent = backing === 'guitarra' && !phones ? '⚠ Sin audífonos el micrófono oiría la guitarra guía: en este modo solo cuentan puntos si usas audífonos.' : backing === 'bajo' ? 'Suena un bajo suave que no confunde al micrófono: solo cuenta tu guitarra.' : 'Solo el clic del metrónomo.'; };
+      const bkNote = () => { const n = $('#bknote', g); if (n) n.textContent = backing === 'guitarra' && !phones ? '⚠ Sin audífonos el micrófono oiría la guitarra guía: en este modo solo cuentan puntos si usas audífonos.' : backing === 'bajo' ? 'Suena una pista instrumental de batería y bajo, sin parlante de guitarra: el micrófono solo cuenta tu guitarra.' : backing === 'guitarra' ? 'Pista completa con guitarra guía: la mejor para aprender. Con audífonos también cuenta puntos.' : 'Solo el clic del metrónomo.'; };
       $$('[data-bk]', g).forEach(b => b.onclick = () => { backing = b.dataset.bk; A.S.settings.songBack = backing; A.save(); $$('[data-bk]', g).forEach(x => x.setAttribute('aria-pressed', x === b)); bkNote(); });
       $('#uphones', g).onchange = e => { phones = e.target.checked; A.S.settings.phones = phones; A.save(); bkNote(); }; bkNote();
       $('#umet', g).onchange = e => metro = e.target.checked;
       origPlayer($('#origp', g), so);
+      if ($('#lyok', g)) $('#lyok', g).onclick = () => { const sec = A.parseSheet($('#lyx', g).value); if (!sec.length || !sec.some(x => x[4])) return A.toast('No encontré letra con acordes. Pega las líneas de acordes y debajo la letra.', 4500);
+        const keep = so.sec[0] || []; sec.forEach(x => { x[2] = x[2] || keep[2] || so.strum; }); const mine = (A.S.mySongs || []).find(x => x.id === so.id);
+        so.sec = sec; so.lyr = true; if (mine) Object.assign(mine, so); else { so.id = 'u' + Date.now(); so.mine = true; A.S.mySongs = (A.S.mySongs || []).concat(so); } A.save(); A.toast('¡Letra lista! Ahora la verás mientras tocas.'); setup(); };
       $('#gstart', g).onclick = async () => { useMic = await A.ensureMic(true); if (!useMic) return micGate(); if (P.needsMicCheck() && !P.micAsked) { P.micAsked = true; g.innerHTML = `<div class="gtop"><button class="x" data-q aria-label="Cerrar">×</button><h3>${esc(so.t)}</h3></div><div class="pbody" id="gmc"></div>`; $('[data-q]', g).onclick = quit; return micCheck($('#gmc', g), () => play(), { auto: true }); } play(); };
       if ($('#gfull', g)) $('#gfull', g).onclick = () => { quit(); A.playAny(so.t, so.a); };
     }
@@ -649,12 +654,13 @@
       // Eventos: acordes por compás o notas del riff
       const ev = [], parts = []; let b = 0;
       if (so.riff) so.riff.forEach(r => { ev.push({ s: r[0], f: r[1], midi: M.tabMidi(r[0], r[1]), st: b, len: r[2], fr: 0, ok: 0 }); b += r[2]; });
-      else so.sec.forEach(([name, bars, sp, feel], si) => { parts.push({ n: name, feel: feel || '', st: b, pat: sp || pat }); bars.split(/\s+/).forEach((tk, i) => { const [c, l] = tk.split(':'); const len = l ? +l : bpb; ev.push({ c, shape: M.transpose(c, -capo), st: b, len, sec: i === 0 ? name : '', si, pat: sp || pat, fr: 0, ok: 0 }); b += len; }); });
+      else so.sec.forEach(([name, bars, sp, feel, lyr], si) => { parts.push({ n: name, feel: feel || '', st: b, pat: sp || pat }); bars.split(/\s+/).forEach((tk, i) => { const [c, l] = tk.split(':'); const len = l ? +l : bpb; ev.push({ c, shape: M.transpose(c, -capo), st: b, len, sec: i === 0 ? name : '', si, pat: sp || pat, ly: lyr && lyr[i] || '', fr: 0, ok: 0 }); b += len; }); });
       parts.forEach((p, i) => p.end = i + 1 < parts.length ? parts[i + 1].st : b);
       const total = b, lead = bpb;
       g.innerHTML = `<div class="gtop"><button class="x" data-q aria-label="Salir">×</button><h3>${esc(so.t)}</h3><span class="small mut" id="gtime"></span><span class="score" id="gs">${useMic ? '0%' : 'Sin puntos'}</span><button class="btn ghost sm" id="gstop">Detener</button></div>
         ${parts.length > 1 ? `<div class="gform" id="gform">${parts.map((p, i) => `<i data-i="${i}" style="flex:${p.end - p.st}"><b>${esc(p.n)}</b></i>`).join('')}</div>` : ''}
         <div class="hw"><canvas id="cv"></canvas></div>
+        ${ev.some(e => e.ly) ? '<div class="glyr" id="glyr"></div>' : ''}
         <div class="gside"><div id="gcur"></div><div><div class="disp" id="gmsg" style="font-size:22px">Prepárate…</div><div class="small mut" id="gnext"></div><div class="small" id="gfb" style="font-weight:800"></div></div><div class="meter" id="gm" style="width:90px;height:44px">${'<i></i>'.repeat(8)}</div></div>`;
       $('[data-q]', g).onclick = quit; $('#gstop', g).onclick = () => results(true);
       const cv = $('#cv', g), cx = cv.getContext('2d'), a = M.audio(), spb = 60 / bpm;
@@ -666,7 +672,13 @@
         if (metro || beat < lead) M.click(t, inBar === 0);
         if (sb < 0 || sb >= total) { if (sb >= total + 1 && !finished) setTimeout(() => results(false), 300); return; }
         if (backing === 'guitarra' && !so.riff) { const e = ev.find(x => sb >= x.st && sb < x.st + x.len); if (e) [0, 1].forEach(h => { const c = e.pat[(inBar * 2 + h) % e.pat.length]; if (c === 'D' || c === 'U') M.strum(e.shape, t + h * spb / 2, c, 0.13, 0.7, capo); }); }
-        if (backing === 'bajo' && !so.riff && (inBar === 0 || inBar === 2)) { const e = ev.find(x => sb >= x.st && sb < x.st + x.len); const pc = e && M.parseChord(M.transpose(e.c, 0)); if (pc) M.pluck(40 + ((pc.root - 4 + 12) % 12) + (inBar === 2 ? 7 : 0), t, 0.3, spb * 1.6); }
+        // Pista instrumental: batería + bajo (y guitarra guía en el modo completo)
+        if ((backing === 'bajo' || backing === 'guitarra') && !so.riff) {
+          const e = ev.find(x => sb >= x.st && sb < x.st + x.len); const pc = e && M.parseChord(e.c);
+          if (inBar === 0 || (bpb === 4 && inBar === 2)) M.drum('kick', t, 0.55); if (bpb === 4 && (inBar === 1 || inBar === 3)) M.drum('snare', t, 0.45);
+          M.drum('hat', t, 0.5); M.drum('hat', t + spb / 2, 0.35);
+          if (pc && (inBar === 0 || inBar === 2)) M.pluck(40 + ((pc.root - 4 + 12) % 12) + (inBar === 2 ? 7 : 0), t, 0.3, spb * 1.6);
+        }
         if (backing === 'guitarra' && so.riff) { const e = ev.find(x => Math.abs(x.st - sb) < 0.01); if (e) M.pluck(e.midi, t, 0.22, 0.8); ev.filter(x => x.st > sb && x.st < sb + 1).forEach(x => M.pluck(x.midi, t + (x.st - sb) * spb, 0.22, 0.8)); }
       });
       sch.start(bpm); t0 = sch.t0;
@@ -699,6 +711,7 @@
             cx.fillStyle = e.done ? (e.res === 'miss' ? colors.bad : e.res === 'free' ? colors.mut : colors.ok) : on ? colors.pri : colors.soft;
             cx.beginPath(); cx.roundRect(x, y, w, hgt, 18); cx.fill();
             cx.fillStyle = e.done || on ? '#fff' : colors.ink; cx.font = '600 28px Fredoka, Nunito'; cx.fillText(e.shape, x + 14, y + 50);
+            if (e.ly) { cx.fillStyle = on ? colors.ink : colors.mut; cx.font = (on ? '800 ' : '700 ') + '15px Nunito'; let tx = e.ly; while (tx.length > 3 && cx.measureText(tx).width > w - 8) tx = tx.slice(0, -2); cx.fillText(tx + (tx !== e.ly ? '…' : ''), x + 6, y + hgt + 22); }
             if (e.sec) { cx.fillStyle = colors.mut; cx.font = '800 13px Nunito'; cx.fillText(e.sec, x + 4, y - 12); }
           });
           // flechas de rasgueo
@@ -709,6 +722,8 @@
         // panel inferior
         if (curI !== draw.last) {
           draw.last = curI; const e = ev[curI], n = ev[curI + 1];
+          // Letra con el acorde encima de la palabra justa; se ilumina la parte que estás tocando
+          const gl = $('#glyr', g); if (gl && e) { const from = Math.max(0, curI - 1), list = ev.slice(from, curI + 5); gl.innerHTML = list.map((x, k) => `<span class="lyb ${from + k === curI ? 'on' : from + k < curI ? 'past' : ''}"><i>${esc(x.shape)}</i><b>${esc(x.ly || '…')}</b></span>`).join(''); }
           if (e) { $('#gcur', g).innerHTML = so.riff ? `<div class="bignum" style="font-size:44px">${e.s}ª·${e.f}</div>` : U.chordSVG(e.shape); $('#gnext', g).textContent = n ? 'Sigue: ' + (so.riff ? `cuerda ${n.s}ª traste ${n.f}` : n.shape + (n.si !== e.si && parts[n.si] ? ' · empieza ' + parts[n.si].n : '')) : 'Último'; const pt = parts[e.si]; $('#gmsg', g).textContent = so.riff ? 'Cuerda ' + e.s + 'ª, traste ' + e.f : (pt ? pt.n + (pt.feel ? ' · ' + pt.feel : '') : e.shape + ' · ' + M.chordEs(e.shape)); $$('#gform i', g).forEach(x => x.classList.toggle('on', +x.dataset.i === e.si)); $$('#gform i', g).forEach(x => x.classList.toggle('past', +x.dataset.i < e.si)); }
         }
         if (useMic) $('#gs', g).textContent = scorePct() + '%'; const sec = Math.max(0, bn) * spb, tot = total * spb, fm = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0'); const gt = $('#gtime', g); if (gt) gt.textContent = fm(sec) + ' / ' + fm(tot);

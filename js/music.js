@@ -191,6 +191,17 @@
     o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
   }
+  // Batería sintetizada (no tiene notas, así no confunde al micrófono)
+  let noiseBuf = null;
+  function drum(kind, when, vol = 0.5) {
+    const a = audio(), t = when || a.currentTime + 0.01;
+    if (kind === 'kick') { const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.2); return; }
+    if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 0.3, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const n = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); n.buffer = noiseBuf;
+    if (kind === 'snare') { f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.8; g.gain.setValueAtTime(vol * 0.7, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16); }
+    else { f.type = 'highpass'; f.frequency.value = 7000; g.gain.setValueAtTime(vol * 0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); }
+    n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + 0.3);
+  }
   function chime(all) { const a = audio(), t = a.currentTime + 0.02; (all ? [1568, 2093, 2637, 3136] : [2093, 2637]).forEach((f, i) => beep(f, t + i * 0.1, 0.35, 0.16, 'triangle')); }
   function click(when, accent) {
     const a = audio(); const o = a.createOscillator(), g = a.createGain();
@@ -382,6 +393,6 @@
   const midiName = (m, es = true) => { const r = Math.round(m); return (es ? NOTE_ES : NOTE_EN)[(r % 12 + 12) % 12] + (Math.floor(r / 12) - 1); };
   const tabMidi = (s, f, tuning) => (tuning ? tuning[6 - s] : STRING_MIDI[s]) + f;
 
-  window.Music = { beep, chime, NOTE_EN, NOTE_ES, FLAT_EN, OPEN, STRING_MIDI, TUNINGS, QUAL, QUAL_ES, SHAPES, OPEN_SET, pcOf, parseChord, chordEs,
+  window.Music = { drum, beep, chime, NOTE_EN, NOTE_ES, FLAT_EN, OPEN, STRING_MIDI, TUNINGS, QUAL, QUAL_ES, SHAPES, OPEN_SET, pcOf, parseChord, chordEs,
     transpose, shapeFor, shapeMidis, bestCapo, audio, pluck, strum, click, drone, Scheduler, Ear, yin, chordScore, midiName, tabMidi };
 })();
