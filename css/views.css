@@ -773,3 +773,6 @@ body:has(.player) #fab,body:has(.player) #fabtip{display:none}
 .or{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--mut);font-size:13px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line,#e5e5e5)}
 body.soft .view,body.soft .view *{animation:none!important}
 .mver{display:none!important}
+.syncst{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,#2bb673 10%,#fff);font-size:13.5px}
+.syncst.bad{background:color-mix(in srgb,#ff5a5f 12%,#fff)}
+.syncst .btn.sm{padding:7px 14px;font-size:13px}

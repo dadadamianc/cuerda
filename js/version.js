@@ -1,8 +1,8 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_BUILD = 'c86445ff89';
-window.CUERDA_VERSION = '1.5.9';
+window.CUERDA_BUILD = '2c327b79f2';
+window.CUERDA_VERSION = '1.5.9.1';
 window.CUERDA_CHANGES = [
   ['1.5.8', 'Ajustes', [
     'Todo sincronizado en vivo entre tus dispositivos, reproductor con tus colores y versión visible en el celular.'

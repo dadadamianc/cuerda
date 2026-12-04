@@ -19,6 +19,12 @@
 
   /* ---------- Guardado y sincronización entre dispositivos ---------- */
   // Une dos copias de la cuenta sin perder nada: canciones, progreso, minutos y puntos de todos tus dispositivos.
+  // La nube (Firestore) no acepta listas dentro de listas (las secciones de las canciones lo son),
+  // así que guardamos todo el estado como un solo texto. Leemos ambos formatos.
+  const nested = v => Array.isArray(v) ? v.some(x => Array.isArray(x) || nested(x)) : !!(v && typeof v === 'object') && Object.values(v).some(nested);
+  // (perfil y ajustes también sueltos, para que una versión vieja que aún esté abierta no los pierda)
+  const pack = st => { const o = { fmt: 2, data: JSON.stringify(st), updatedAt: st.updatedAt || Date.now(), by: DEV }; ['profile', 'settings'].forEach(k => { if (st[k] && !nested(st[k])) o[k] = JSON.parse(JSON.stringify(st[k])); }); return o; };
+  const unpack = d => { if (!d) return null; if (d.fmt === 2 && typeof d.data === 'string') { try { return JSON.parse(d.data); } catch (e) { return null; } } return d; };
   function mergeState(a, b) {
     if (!b) return a; if (!a) return b;
     const has = x => !!(x && x.profile && x.profile.name), newer = (b.updatedAt || 0) > (a.updatedAt || 0) ? b : a;
@@ -38,7 +44,7 @@
     // Canciones: todas las de ambos lados, menos las que quitaste
     const del = Object.assign({}, a.deleted || {}, b.deleted || {}); out.deleted = del;
     const songs = {}; [...(a.mySongs || []), ...(b.mySongs || [])].forEach(x => { if (x && x.id && !del[x.id]) { const o = songs[x.id]; if (!o || (x.sec || []).some(z => z[4]) && !(o.sec || []).some(z => z[4])) songs[x.id] = x; } });
-    out.mySongs = Object.values(songs);
+    const seen = {}; out.mySongs = Object.values(songs).filter(x => { const k = low(x.t || '') + '|' + low(x.a || ''); if (k === '|') return true; if (seen[k]) return false; return seen[k] = true; });
     // Gustos: listas unidas; recomendaciones, las más nuevas
     const ta = a.taste || {}, tb = b.taste || {}, T = out.taste = out.taste || {};
     ['sources', 'artSongs'].forEach(k => { T[k] = [...new Set([...(ta[k] || []), ...(tb[k] || [])].map(x => typeof x === 'string' ? x : JSON.stringify(x)))].map(x => { try { return x[0] === '{' ? JSON.parse(x) : x; } catch (e) { return x; } }); });
@@ -57,7 +63,7 @@
     const tot = {}; Object.values(P.dsecs).forEach(days => Object.entries(days || {}).forEach(([d, v]) => tot[d] = (tot[d] || 0) + v)); P.secs = tot;
   }
   const Store = {
-    remote: null, writing: false, pending: false, timer: null, lastWrite: 0,
+    remote: null, st: null, writing: false, pending: false, timer: null, lastWrite: 0,
     saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } },
     save() { S.updatedAt = Date.now(); Store.saveLocal(); clearTimeout(Store.timer); Store.timer = setTimeout(Store.flush, 1200); },
     async flush() {
@@ -66,13 +72,14 @@
       try {
         // Antes de escribir, unimos con lo que haya en la nube (por si otro dispositivo guardó algo)
         if (Store.remote.get) { const d = await Store.remote.get(); if (d) Store.absorb(d, true); }
-        Store.lastWrite = S.updatedAt; await Store.remote.set(JSON.parse(JSON.stringify(S)));
-      } catch (e) { console.warn('nube', e); }
+        Store.lastWrite = S.updatedAt; await Store.remote.set(pack(S));
+        Store.st = { ok: true, at: Date.now() };
+      } catch (e) { console.warn('nube', e); Store.st = { ok: false, at: Date.now(), err: String(e && (e.code || e.message) || e).slice(0, 120) }; clearTimeout(Store.retry); Store.retry = setTimeout(Store.flush, 20000); }
       Store.writing = false; if (Store.pending) { Store.pending = false; Store.flush(); }
     },
     // Une lo que llegó de la nube con lo de este dispositivo
     absorb(d, quiet) {
-      if (!d) return false; const sig = () => JSON.stringify([S.mySongs.map(x => x.id), S.prog.done, S.prog.ledger, S.settings.skin, S.settings.tutor, S.profile && S.profile.name, S.taste && S.taste.recs && S.taste.recs.at]), before = sig();
+      d = unpack(d); if (!d) return false; const sig = () => JSON.stringify([S.mySongs.map(x => x.id), S.prog.done, S.prog.ledger, S.settings.skin, S.settings.tutor, S.profile && S.profile.name, S.taste && S.taste.recs && S.taste.recs.at]), before = sig();
       const has = x => !!(x && x.profile && x.profile.name);
       S = norm(has(S) ? mergeState(S, d) : d); try { recomputeSecs(); migrateXP(); recomputeXP(); } catch (e) { }
       Store.saveLocal();
@@ -82,6 +89,8 @@
     },
     adopt(d) { const had = !!(S.profile && S.profile.name); const ch = Store.absorb(d, true); return ch || (!had && !!(S.profile && S.profile.name)); }
   };
+  // Al volver a la app (iPhone/iPad la duermen), traemos lo último de la cuenta
+  document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !FB.user || !FB.db) return; try { const sn = await FB.db.collection('cuerda_users').doc(FB.user.uid).get({ source: 'server' }); if (sn.exists) Store.absorb(sn.data()); if (Store.st && !Store.st.ok) Store.flush(); } catch (e) { } });
   // Vuelve a pintar sin interrumpir: nunca en medio de una lección, canción o mientras escribes
   let softT = null;
   function softRender() { clearTimeout(softT); softT = setTimeout(() => { const a = document.activeElement; if ((window.Player && Player.active) || document.querySelector('.sheet,.prep,.game') || (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) return softRender(); if (TH && S.settings && document.documentElement.dataset.skin !== S.settings.skin) TH.apply(S.settings.skin); document.body.classList.add('soft'); render(); setTimeout(() => document.body.classList.remove('soft'), 400); }, 600); }
@@ -508,7 +517,7 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
   }
 
   window.App = { get S() { return S; }, set S(v) { S = v; }, fresh, Store, save: () => Store.save(), say, speak, hush, coach, toast, confetti, addXP, completeLesson, track, ensureMic, songById, allSongs, findSong, playAny, songScore, parseSheet,
-    devName, mergeState, award, dropXP, recomputeXP, DEV, aiSong, songPrompt, songFromJSON, parseJSONLoose: t => { t = String(t || '').replace(/^```(?:json)?/im, '').replace(/```\s*$/m, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; } }, beginSession, endSession, repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
+    syncNow: async () => { if (FB.user && FB.db) { const ref = FB.db.collection('cuerda_users').doc(FB.user.uid); if (!Store.remote) Store.remote = { set: d => ref.set(d), get: async () => { try { const sn = await ref.get({ source: 'server' }); return sn.exists ? sn.data() : null; } catch (e) { return null; } } }; try { const sn = await ref.get({ source: 'server' }); if (sn.exists) Store.absorb(sn.data()); } catch (e) { } } touchDevice(); S.updatedAt = Date.now(); Store.saveLocal(); await Store.flush(); return Store.st; }, syncState: () => Store.st, pack, unpack, devName, mergeState, award, dropXP, recomputeXP, DEV, aiSong, songPrompt, songFromJSON, parseJSONLoose: t => { t = String(t || '').replace(/^```(?:json)?/im, '').replace(/```\s*$/m, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; } }, beginSession, endSession, repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
     render: () => render() };
   function render() { window.Views && window.Views.render(); }
   window.addEventListener('DOMContentLoaded', () => { recomputeSecs(); migrateXP(); fixTutor(); TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });
