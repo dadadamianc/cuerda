@@ -75,14 +75,22 @@
     ${label(80, 205, 'Delgada: 0,5–0,7 mm', 'delgada', 'start')}${label(320, 30, 'Solo la puntita', 'puntita')}
   </svg>`;
 
-  S.hand = () => `<svg viewBox="0 0 400 230" class="scene">
-    <rect x="30" y="50" width="340" height="130" rx="8" fill="var(--wood,#d79b5e)" opacity=".45"/>
-    ${[0, 1, 2, 3, 4].map(i => `<rect x="${90 + i * 70}" y="50" width="5" height="130" fill="#cfc4b0"/>`).join('')}
-    ${[0, 1, 2, 3, 4, 5].map(i => `<line x1="30" x2="370" y1="${60 + i * 22}" y2="${60 + i * 22}" stroke="#a89c88" stroke-width="${3.2 - i * 0.4}"/>`).join('')}
-    ${[[1, 80, 82], [2, 150, 104], [3, 220, 126], [4, 290, 148]].map(([n, x, y], i) => W(n === 1 ? 'indice' : n === 2 ? 'medio' : n === 3 ? 'anular' : 'menique', `<circle cx="${x}" cy="${y}" r="15" class="fdot"/><text x="${x}" y="${y + 5}" text-anchor="middle" class="fnum">${n}</text>`, `style="--d:${i * 0.4}s"`)).join('')}
-    ${label(80, 30, '1 índice', 'indice')}${label(160, 30, '2 medio', 'medio')}${label(240, 30, '3 anular', 'anular')}${label(320, 30, '4 meñique', 'menique')}
-    ${label(200, 210, 'Justo detrás del traste, con la yema', 'yema')}
-  </svg>`;
+  // Mano izquierda: mástil visto de frente; cada dedo baja y pisa su traste, con su número
+  S.hand = () => { const F = [['indice', 1, 'índice'], ['medio', 2, 'medio'], ['anular', 3, 'anular'], ['menique', 4, 'meñique']];
+    return `<svg viewBox="0 0 400 240" class="scene">
+    <defs><linearGradient id="wd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5a3b"/><stop offset="1" stop-color="#6b4229"/></linearGradient></defs>
+    <rect x="16" y="78" width="368" height="118" rx="10" fill="#7a4a2e"/>
+    <rect x="16" y="78" width="10" height="118" rx="3" fill="#f3ead8"/>
+    ${[0, 1, 2, 3, 4].map(i => `<rect x="${102 + i * 70}" y="78" width="5" height="118" fill="#d9d3c7"/>`).join('')}
+    ${[0, 1, 2, 3].map(i => `<text x="${69 + i * 70 + 35}" y="216" text-anchor="middle" class="hint">traste ${i + 1}</text>`).join('')}
+    ${[0, 1, 2, 3, 4, 5].map(i => `<line x1="16" x2="384" y1="${88 + i * 20}" y2="${88 + i * 20}" stroke="#efe6d2" stroke-width="${1.2 + i * 0.45}" class="vib" style="--d:${i * 0.1}s;animation-play-state:paused"/>`).join('')}
+    ${F.map(([w, n, nm], i) => { const x = 69 + i * 70 + 26, y = 108 + i * 20; return W(w, `<g class="press">
+      <rect x="${x - 15}" y="10" width="30" height="${y - 10}" rx="15" fill="#f1c7a3" stroke="#e2ad87" stroke-width="1.5" class="fbar"/>
+      <circle cx="${x}" cy="${y}" r="15" class="fdot"/><text x="${x}" y="${y + 5}" text-anchor="middle" class="fnum">${n}</text>
+      <circle cx="${x}" cy="${y}" r="15" class="fring"/></g>
+      <text x="${x}" y="${(y - 10) / 2 + 14}" text-anchor="middle" class="fnm2">${nm}</text>`); }).join('')}
+    ${label(200, 234, 'Pisa justo detrás del traste, con la yema', 'yema')}
+  </svg>`; };
 
   S.fnum = () => { const F = [['indice', '1', 154, 62, 'Índice'], ['medio', '2', 198, 44, 'Medio'], ['anular', '3', 242, 54, 'Anular'], ['menique', '4', 284, 84, 'Meñique']];
     return `<svg viewBox="0 0 400 230" class="scene">

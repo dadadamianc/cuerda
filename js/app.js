@@ -69,7 +69,7 @@
   };
   async function ai(prompt, json, tier = 'default') {
     if (caps.sample) { try { return json ? await caps.sample.json(prompt, { modelTier: tier }) : (await caps.sample(prompt, { modelTier: tier })).text; } catch (e) { if (e && e.code === 'not_granted') caps.sample = null; return null; } }
-    if (window.MyAI && MyAI.ready()) { try { return await MyAI.ask(prompt, json); } catch (e) { console.warn(e); toast('Tu IA no respondió (' + String(e.message || e).slice(0, 40) + '). Revisa tu clave en Perfil → Mi IA.', 4500); return null; } }
+    if (window.MyAI && MyAI.ready()) { try { return await MyAI.ask(prompt, json); } catch (e) { console.warn(e); toast(MyAI.explain(e), 5000); return null; } }
     if (CONFIG.aiEndpoint) { try { const r = await fetch(CONFIG.aiEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, json }) }).then(r => r.json()); return json ? (typeof r.text === 'string' ? JSON.parse(r.text.replace(/^```json|```$/g, '')) : r.json) : r.text; } catch (e) { return null; } }
     return null;
   }
@@ -186,8 +186,31 @@
   const dayMet = d => { const r = S.prog.days[d]; return !!r && (r.les > 0 || ((S.prog.secs[d] || 0) / 60) >= goalMin()); };
   function streak() { let n = 0; const d = new Date(); if (!dayMet(today(d))) d.setDate(d.getDate() - 1); while (dayMet(today(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
   const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
-  function addXP(n, skill) { S.prog.xp += n; dayRec().xp += n; if (skill) { S.prog.skill = S.prog.skill || {}; S.prog.skill[skill] = (S.prog.skill[skill] || 0) + n; } Store.save(); }
-  function completeLesson(l, heard) { const first = !S.prog.done[l.id], before = dayMet(today()); const plays = l.steps.some(x => ['chord', 'notes', 'changes', 'strum', 'song', 'tune'].includes(x.k)); const xp = !plays || heard ? (first ? 50 : 15) : 10; S.prog.done[l.id] = { d: today(), t: Date.now() }; dayRec().les++; addXP(xp, l.skill); return { first, xp, plays, heard, newGoal: !before && dayMet(today()) }; }
+  // Puntos por sesión: mientras haces una lección, los puntos se guardan aparte. Al terminarla
+  // reemplazan a los que habías sacado antes en esa misma lección (no se suman cada vez que la repites).
+  let sess = null;
+  function beginSession(id) { sess = { id, xp: 0, skill: {} }; }
+  function endSession() { sess = null; }
+  function addXP(n, skill) {
+    if (sess) { sess.xp += n; if (skill) sess.skill[skill] = (sess.skill[skill] || 0) + n; return; }
+    S.prog.xp += n; dayRec().xp += n; if (skill) { S.prog.skill = S.prog.skill || {}; S.prog.skill[skill] = (S.prog.skill[skill] || 0) + n; } Store.save();
+  }
+  function completeLesson(l, heard) {
+    const first = !S.prog.done[l.id], before = dayMet(today());
+    const plays = l.steps.some(x => ['chord', 'notes', 'changes', 'strum', 'song', 'tune'].includes(x.k));
+    const base = !plays || heard ? 50 : 10;
+    const cur = { xp: base + (sess && sess.id === l.id ? sess.xp : 0), skill: Object.assign({}, sess && sess.id === l.id ? sess.skill : {}) };
+    if (l.skill) cur.skill[l.skill] = (cur.skill[l.skill] || 0) + base;
+    S.prog.lxp = S.prog.lxp || {};
+    const prev = S.prog.lxp[l.id] || (first ? { xp: 0, skill: {} } : { xp: 50, skill: l.skill ? { [l.skill]: 50 } : {} }), delta = cur.xp - prev.xp;
+    S.prog.xp = Math.max(0, S.prog.xp + delta); if (delta > 0) dayRec().xp += delta;
+    S.prog.skill = S.prog.skill || {};
+    const ks = new Set([...Object.keys(cur.skill), ...Object.keys(prev.skill || {})]);
+    ks.forEach(k => { S.prog.skill[k] = Math.max(0, (S.prog.skill[k] || 0) + (cur.skill[k] || 0) - ((prev.skill || {})[k] || 0)); });
+    S.prog.lxp[l.id] = cur;
+    S.prog.done[l.id] = { d: today(), t: Date.now() }; dayRec().les++; sess = null; Store.save();
+    return { first, xp: cur.xp, prevXp: prev.xp, plays, heard, newGoal: !before && dayMet(today()) };
+  }
   let practicing = 0;
   setInterval(() => { if (practicing > 0 && document.visibilityState === 'visible') { const d = today(); S.prog.secs[d] = (S.prog.secs[d] || 0) + 5; if (S.prog.secs[d] % 60 === 0) Store.save(); } }, 5000);
   const track = on => { practicing = Math.max(0, practicing + (on ? 1 : -1)); if (!on) Store.save(); };
@@ -354,7 +377,7 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
   }
 
   window.App = { get S() { return S; }, set S(v) { S = v; }, fresh, Store, save: () => Store.save(), say, speak, hush, coach, toast, confetti, addXP, completeLesson, track, ensureMic, songById, allSongs, findSong, playAny, songScore, parseSheet,
-    repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
+    beginSession, endSession, repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
     render: () => render() };
   function render() { window.Views && window.Views.render(); }
   window.addEventListener('DOMContentLoaded', () => { fixTutor(); TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });

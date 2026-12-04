@@ -90,9 +90,12 @@
       if (done) return;
       if (phase === 'str') {
         const s = strs[k], m = fr.stable;
-        if (m == null) { held = 0; return; }
-        const d = m - s.midi, ok = Math.abs(d) < 0.5 || (s.midi < 52 && Math.abs(d - 12) < 0.5);
-        if (ok) { held++; wrong = 0; if (held >= 3) nextStr(); return; }
+        // Dos formas de reconocer la nota: por su altura (tolerando octavas) o por su color (croma) cuando el micrófono es débil
+        const pc = ((s.midi % 12) + 12) % 12, ch = fr.chroma;
+        const byChroma = fr.active && ch && ch.indexOf(Math.max(...ch)) === pc && ch[pc] > 0.35;
+        const d = m == null ? 99 : m - s.midi, byPitch = m != null && [0, 12, -12, 24].some(o => Math.abs(d - o) < 0.5);
+        if (m == null && !byChroma) { held = Math.max(0, held - 1); return; }
+        if (byPitch || byChroma) { held++; wrong = 0; if (held >= 3) nextStr(); return; }
         held = 0; wrong++;
         if (wrong > 30 && performance.now() - lastHint > 5000) { lastHint = performance.now(); wrong = 0;
           const hint = s.fret && Math.abs(m - s.open) < 0.5 ? `Suena al aire: presiona con el dedo ${s.fing} justo detrás del traste ${s.fret}.` : s.fret && Math.abs(m - s.midi) < 1.5 ? 'Casi: presiona un poco más fuerte, cerca del traste.' : `Esa nota es ${M.midiName(m)}. Busca la cuerda ${s.str}ª.`;
@@ -315,12 +318,12 @@
   /* ================= LECCIÓN ================= */
   let L = null, idx = 0, canNext = false, stepXp = 0;
   P.lesson = l => {
-    cleanup(); P.active = true; L = l; L.heard = false; idx = 0; stepXp = 0; A.track(true);
+    cleanup(); P.active = true; L = l; L.heard = false; idx = 0; stepXp = 0; A.track(true); A.beginSession(l.id);
     document.body.insertAdjacentHTML('beforeend', `<div class="player" id="player" role="dialog" aria-modal="true" aria-label="Lección">${DECO}<div class="pc" id="pc"></div></div>`);
     step();
   };
   function close() {
-    cleanup(); A.hush(); const el = $('#player'); if (el) el.remove(); P.active = false; A.track(false); A.render();
+    cleanup(); A.hush(); A.endSession(); const el = $('#player'); if (el) el.remove(); P.active = false; A.track(false); A.render();
   }
   function frame(inner, foot, mood, text, spoken, onProgress) {
     const el = $('#pc'), pl = $('#player'); const n = L.steps.length;
@@ -559,15 +562,16 @@
     const ci = A.curIndex(), nextOpen = next && (window.App.lessonState(next) !== 'lock');
     let msg = A.pick(C.PHRASES.lesson); if (r.plays && !r.heard) msg += ' Esta vez no te escuché tocar, así que sumaste solo los puntos de teoría. Con el micrófono activo ganas los completos.';
     if (r.newGoal) msg += ' ' + A.pick(C.PHRASES.goal) + ' ' + C.PHRASES.streak(A.streak());
+    if (!r.first && r.prevXp) msg += r.xp > r.prevXp ? ` Mejoraste: antes tenías ${r.prevXp} puntos en este día.` : r.xp < r.prevXp ? ` Esta vez sacaste menos que antes (${r.prevXp}); cuenta el puntaje de hoy.` : '';
     if (next && next.lvl !== L.lvl) msg = `¡Completaste el Nivel ${L.lvl}! Te espera “${C.LEVELS[next.lvl - 1].name}”.`;
     const el = $('#pc') || $('#player');
     el.innerHTML = `<div class="ptop"><button class="x" data-x aria-label="Cerrar">×</button><div class="bar"><i style="width:100%"></i></div></div>
       <div class="pbody done-screen">${U.tutorSVG(A.S.settings.tutor, 'cheer', 'tutor big')}<h1>¡Día ${L.n} completado!</h1><p class="mut" style="max-width:520px">${msg}</p>
-      <div class="stats" style="width:min(420px,100%)"><div class="stat"><b>+${r.xp}</b><span>puntos</span></div><div class="stat"><b>${A.streak()}</b><span>racha</span></div><div class="stat"><b>${A.minsToday()}</b><span>min hoy</span></div></div>
+      <div class="stats" style="width:min(420px,100%)"><div class="stat"><b>${r.xp}</b><span>puntos de esta sesión</span></div><div class="stat"><b>${A.streak()}</b><span>racha</span></div><div class="stat"><b>${A.minsToday()}</b><span>min hoy</span></div></div>
       <div class="row" style="justify-content:center">${nextOpen ? `<button class="btn" id="nx">${U.icon('play')} Seguir aprendiendo: día ${next.n}</button>` : ''}<button class="btn ghost" id="home">Terminar por hoy</button></div></div>`;
     A.confetti(); A.speak(msg);
     $('[data-x]', el).onclick = close; $('#home', el).onclick = close;
-    if ($('#nx', el)) $('#nx', el).onclick = () => { L = next; L.heard = false; idx = 0; step(); };
+    if ($('#nx', el)) $('#nx', el).onclick = () => { L = next; L.heard = false; idx = 0; A.beginSession(next.id); step(); };
   }
 
   /* ================= JUEGO DE CANCIONES ================= */

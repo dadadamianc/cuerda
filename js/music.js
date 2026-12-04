@@ -140,6 +140,8 @@
   /* ---------- Audio: síntesis de cuerdas (Karplus–Strong), metrónomo ---------- */
   let ctx = null, master = null;
   const bufCache = new Map();
+  // Si la app pasa a segundo plano, el micrófono se apaga
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (Ear.on) { Ear.stop(); Ear.resume = true; } } else if (Ear.resume) { Ear.resume = false; if (Ear.listeners.size) Ear.start().catch(() => { }); } });
   ['pointerdown', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, () => { if (ctx && ctx.state !== 'running') ctx.resume(); }, { passive: true }));
   function audio() {
     if (!ctx) {
@@ -278,13 +280,16 @@
       return true;
     },
     stop() {
-      Ear.on = false; cancelAnimationFrame(Ear.raf);
+      Ear.on = false; Ear.used = 0; cancelAnimationFrame(Ear.raf); clearTimeout(Ear.idle);
+      try { if (Ear.src) Ear.src.disconnect(); } catch (e) { }
       if (Ear.stream) Ear.stream.getTracks().forEach(t => t.stop()); Ear.stream = null;
     },
     loop() {
       if (!Ear.on) return;
       Ear.raf = requestAnimationFrame(Ear.loop);
       const now = performance.now(); if (Ear.last && now - Ear.last < 45) return; Ear.last = now;
+      // Vigilante: si ninguna pantalla escucha durante 3 s, el micrófono se apaga solo
+      if (Ear.listeners.size) Ear.used = now; else if (now - (Ear.used || now) > 3000) { Ear.stop(); return; } else if (!Ear.used) Ear.used = now;
       Ear.ta.getFloatTimeDomainData(Ear.tbuf);
       let rms = 0; for (let i = 0; i < Ear.tbuf.length; i++) rms += Ear.tbuf[i] * Ear.tbuf[i];
       rms = Math.sqrt(rms / Ear.tbuf.length);

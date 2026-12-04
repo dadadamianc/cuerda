@@ -28,67 +28,116 @@
   };
   const OAI = { openai: 'https://api.openai.com/v1', openrouter: 'https://openrouter.ai/api/v1', groq: 'https://api.groq.com/openai/v1', deepseek: 'https://api.deepseek.com', mistral: 'https://api.mistral.ai/v1' };
 
+  // Toda llamada tiene tiempo límite: nunca se queda “conectando” para siempre
+  async function fetchT(url, opts = {}, ms = 25000) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+    try { return await fetch(url, Object.assign({}, opts, { signal: ac.signal })); }
+    catch (e) { throw Object.assign(new Error(e.name === 'AbortError' ? 'tiempo' : 'red'), { status: e.name === 'AbortError' ? 408 : 0 }); }
+    finally { clearTimeout(t); }
+  }
+  const err = (who, r) => Object.assign(new Error(who + ' ' + r.status), { status: r.status });
+  const RETRY = s => s === 408 || s === 429 || s === 500 || s === 502 || s === 503 || s === 504 || s === 0;
   const get = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
   const set = v => { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch (e) { } };
   const ready = () => { const c = get(); return !!(c && c.provider && c.key && c.model); };
 
   async function listModels(provider, key) {
     if (provider === 'gemini') {
-      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key)); if (!r.ok) throw new Error(r.status);
+      const r = await fetchT('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(key), {}, 12000); if (!r.ok) throw err('gemini', r);
       return ((await r.json()).models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, ''));
     }
     if (provider === 'claude') {
-      const r = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } }); if (!r.ok) throw new Error(r.status);
+      const r = await fetchT('https://api.anthropic.com/v1/models?limit=100', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } }, 12000); if (!r.ok) throw err('claude', r);
       return ((await r.json()).data || []).map(m => m.id);
     }
-    const r = await fetch(OAI[provider] + '/models', { headers: { Authorization: 'Bearer ' + key } }); if (!r.ok) throw new Error(r.status);
+    const r = await fetchT(OAI[provider] + '/models', { headers: { Authorization: 'Bearer ' + key } }, 12000); if (!r.ok) throw err(provider, r);
     const j = await r.json(); return (j.data || j.models || []).map(m => m.id || m.name).filter(Boolean);
   }
   function pickModel(provider, list) {
     const clean = list.filter(m => !/(embed|whisper|tts|audio|image|vision-preview|moderation|realtime|transcribe|dall|search|guard|instruct-|-001$|aqa)/i.test(m));
-    for (const re of P[provider].pref) { const c = clean.filter(m => re.test(m)).sort().reverse(); if (c.length) return c[0]; }
+    for (const re of P[provider].pref) { const c = clean.filter(m => re.test(m)).sort((a, b) => stab(a) - stab(b) || (a < b ? 1 : -1)); if (c.length) return c[0]; }
     return clean[0] || list[0] || '';
+  }
+  // Primero los modelos estables (sin “preview” ni “exp”), que fallan menos
+  const stab = m => (/preview|exp|thinking|latest/i.test(m) ? 1 : 0);
+  // Modelos de respaldo del mismo proveedor, por si el principal está saturado (error 503)
+  function backups(c) {
+    const list = (c.models || []).filter(m => m !== c.model && !/(embed|tts|audio|image|live|vision|aqa|robotics|computer|learnlm|gemma|native)/i.test(m));
+    if (c.provider === 'gemini') { const f = list.filter(m => /flash/i.test(m)).sort((a, b) => stab(a) - stab(b) || (a < b ? 1 : -1)); return f.slice(0, 3); }
+    return [];
   }
   async function connect(provider, key) {
     const list = await listModels(provider, key);
     const model = pickModel(provider, list);
     if (!model) throw new Error('sin modelos');
     const cfg = { provider, key, model, models: list.slice(0, 300) };
-    const ok = await ask('Responde exactamente con la palabra: listo', false, cfg);
-    if (!ok) throw new Error('sin respuesta');
+    // La clave ya es válida (pudimos listar los modelos). Si el servicio está saturado, igual queda conectada.
+    try { await ask('Responde exactamente con la palabra: listo', false, cfg, 15000); cfg.warn = ''; }
+    catch (e) { if (e.status === 401 || e.status === 403 || e.status === 400 && provider !== 'gemini') throw e; cfg.warn = RETRY(e.status) ? 'busy' : ''; }
     set(cfg); return cfg;
   }
   const strip = t => String(t || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
   function parseJSON(t) { t = strip(t); try { return JSON.parse(t); } catch (e) { } const a = t.indexOf('{'), b = t.indexOf('['); const i = a < 0 ? b : b < 0 ? a : Math.min(a, b); if (i < 0) return null; const close = t[i] === '{' ? '}' : ']'; const j = t.lastIndexOf(close); try { return JSON.parse(t.slice(i, j + 1)); } catch (e) { return null; } }
-  async function ask(prompt, json, cfgIn) {
-    const c = cfgIn || get(); if (!c) return null;
+  async function one(prompt, json, c, ms) {
     const p = json ? prompt + '\n\nResponde únicamente con JSON válido, sin texto adicional ni bloques de código.' : prompt;
     let text = '';
     if (c.provider === 'gemini') {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.model)}:generateContent?key=${encodeURIComponent(c.key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: p }] }], generationConfig: json ? { responseMimeType: 'application/json', temperature: 0.4 } : { temperature: 0.7 } }) });
-      if (!r.ok) throw new Error('gemini ' + r.status);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.model)}:generateContent?key=${encodeURIComponent(c.key)}`;
+      const gc = json ? { responseMimeType: 'application/json', temperature: 0.4 } : { temperature: 0.7 };
+      // Pensar poco = respuestas mucho más rápidas
+      const think = /gemini-2\.5/.test(c.model) ? (/pro/.test(c.model) ? null : { thinkingBudget: 0 }) : /gemini-[3-9]/.test(c.model) ? { thinkingLevel: 'low' } : null;
+      const body = t => JSON.stringify({ contents: [{ role: 'user', parts: [{ text: p }] }], generationConfig: t ? Object.assign({}, gc, { thinkingConfig: t }) : gc });
+      let r = await fetchT(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body(think) }, ms);
+      if (r.status === 400 && think) r = await fetchT(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body(null) }, ms);
+      if (!r.ok) throw err('gemini', r);
       const j = await r.json(); text = ((j.candidates || [])[0] || {}).content ? j.candidates[0].content.parts.map(x => x.text || '').join('') : '';
     } else if (c.provider === 'claude') {
-      const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-        body: JSON.stringify({ model: c.model, max_tokens: 4000, messages: [{ role: 'user', content: p }] }) });
-      if (!r.ok) throw new Error('claude ' + r.status);
+      const r = await fetchT('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: c.model, max_tokens: 4000, messages: [{ role: 'user', content: p }] }) }, ms);
+      if (!r.ok) throw err('claude', r);
       text = ((await r.json()).content || []).map(x => x.text || '').join('');
     } else {
       const body = { model: c.model, messages: [{ role: 'user', content: p }], temperature: json ? 0.4 : 0.7 };
       if (json && c.provider !== 'deepseek') body.response_format = { type: 'json_object' };
       const h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.key };
       if (c.provider === 'openrouter') { h['HTTP-Referer'] = location.origin; h['X-Title'] = 'Cuerda'; }
-      let r = await fetch(OAI[c.provider] + '/chat/completions', { method: 'POST', headers: h, body: JSON.stringify(body) });
-      if (!r.ok && body.response_format) { delete body.response_format; r = await fetch(OAI[c.provider] + '/chat/completions', { method: 'POST', headers: h, body: JSON.stringify(body) }); }
-      if (!r.ok) throw new Error(c.provider + ' ' + r.status);
+      let r = await fetchT(OAI[c.provider] + '/chat/completions', { method: 'POST', headers: h, body: JSON.stringify(body) }, ms);
+      if (!r.ok && r.status === 400 && body.response_format) { delete body.response_format; r = await fetchT(OAI[c.provider] + '/chat/completions', { method: 'POST', headers: h, body: JSON.stringify(body) }, ms); }
+      if (!r.ok) throw err(c.provider, r);
       const j = await r.json(); text = (((j.choices || [])[0] || {}).message || {}).content || '';
     }
+    if (!text.trim()) throw Object.assign(new Error('vacío'), { status: 500 });
     if (!json) return text.trim();
     let v = parseJSON(text);
     // json_object obliga a un objeto: si pedimos una lista, puede venir envuelta
     if (v && !Array.isArray(v) && /^\s*\[/.test(prompt.match(/Devuelve SOLO JSON[^:]*:\s*(.)/) ? prompt.match(/Devuelve SOLO JSON[^:]*:\s*(.)/)[1] : '')) { const arr = Object.values(v).find(Array.isArray); if (arr) v = arr; }
     return v;
   }
-  window.MyAI = { P, get, set, ready, connect, ask, listModels, pickModel };
+  // Pregunta con reintento corto y modelos de respaldo si el principal está saturado
+  async function ask(prompt, json, cfgIn, ms = 45000) {
+    const c = cfgIn || get(); if (!c) return null;
+    const tries = [c.model, c.model, ...backups(c)];
+    let last;
+    for (let i = 0; i < tries.length; i++) {
+      try {
+        const out = await one(prompt, json, Object.assign({}, c, { model: tries[i] }), ms);
+        if (!cfgIn && tries[i] !== c.model) { const s2 = get(); if (s2) { s2.model = tries[i]; s2.warn = ''; set(s2); } }
+        else if (!cfgIn && c.warn) { const s2 = get(); if (s2) { s2.warn = ''; set(s2); } }
+        return out;
+      } catch (e) { last = e; if (!RETRY(e.status)) throw e; if (i === 0) await new Promise(r => setTimeout(r, 1200)); }
+    }
+    throw last;
+  }
+  // Mensaje claro según el error
+  function explain(e) {
+    const s = e && e.status;
+    if (s === 401 || s === 403) return 'La clave no es válida o no tiene permiso. Revisa que la copiaste completa.';
+    if (s === 400) return 'El proveedor rechazó la clave o el modelo. Revisa la clave.';
+    if (s === 429) return 'Llegaste al límite de tu plan por ahora. Espera un rato e inténtalo de nuevo.';
+    if (s === 408) return 'La IA tardó demasiado en responder. Inténtalo de nuevo en un momento.';
+    if (s === 500 || s === 502 || s === 503 || s === 504) return 'Los servidores de tu IA están saturados en este momento (no es tu clave). Ya probé con otros modelos; inténtalo en unos minutos.';
+    if (s === 0) return 'No hay conexión con tu IA. Revisa tu internet.';
+    return 'No respondió (' + (e && e.message || 'error') + ').';
+  }
+  window.MyAI = { P, get, set, ready, connect, ask, explain, listModels, pickModel };
 })();
