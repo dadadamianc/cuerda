@@ -1,12 +1,7 @@
 {
- "version": "1.5.0",
- "title": "Lecciones animadas, voces con acento y micrófono calibrado",
+ "version": "1.5.1",
+ "title": "Ajustes",
  "notes": [
-  "Cada explicación del curso tiene su animación: partes de la guitarra, cuerdas que puedes tocar, afinación, ritmo, acordes, escalas, capo, cejilla y más.",
-  "El texto se ilumina mientras el tutor habla, y al terminar de explicar pasa solo al siguiente paso (puedes pausarlo).",
-  "Voces con acento: con tu Gemini (gratis) u OpenAI, cada tutor habla con el acento de su ciudad y con voz de hombre o de mujer.",
-  "Prueba del micrófono: una vez al día, antes de tocar, Cuerda mide el ruido de tu cuarto y ajusta el volumen para escuchar tu guitarra.",
-  "Afinador más preciso y estable: filtra los armónicos y se adapta al ruido de tu cuarto.",
-  "Tarjetas de tutores centradas y sin textos encimados."
+  "Voces del dispositivo por defecto, Spotify sincronizado con tu cuenta, portadas, afinador automático con sonidos y controles de voz en las lecciones."
  ]
 }

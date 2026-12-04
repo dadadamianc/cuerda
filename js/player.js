@@ -121,10 +121,10 @@
   function tuner(el, onAll) {
     const S = A.S; let tuning = M.TUNINGS[S.settings.tuning] || M.OPEN, target = -1, okTime = {}, tuned = new Set(), smooth = null;
     el.innerHTML = `<div class="tuner"><div class="card"><div class="dial"><svg viewBox="0 0 400 230" id="dial"></svg></div>
-        <div style="text-align:center"><div class="bignum" id="tnote">–</div><div class="mut" id="tinfo">Toca una cuerda al aire</div></div></div>
+        <div style="text-align:center"><div class="bignum" id="tnote">–</div><div class="mut" id="tinfo">Toca cualquier cuerda al aire: reconozco cuál es</div></div></div>
       <div class="card"><label class="lab" for="tun">Afinación</label><select class="inp" id="tun">${Object.keys(M.TUNINGS).map(k => `<option ${k === S.settings.tuning ? 'selected' : ''}>${k}</option>`).join('')}</select>
         <label class="lab">Cuerdas <span class="mut small">(toca un botón para oír la nota de referencia)</span></label><div class="strs" id="strs"></div>
-        <div style="margin-top:14px">${micBar()}</div><button class="btn ghost sm" id="tcal" style="margin-top:10px">${U.icon('tuner')} Calibrar micrófono</button><p class="small mut" style="margin-bottom:0">Consejo: afina siempre subiendo hacia la nota; si te pasas, baja un poco y vuelve a subir.</p></div></div>`;
+        <div style="margin-top:14px">${micBar()}</div><div class="row" style="margin-top:10px"><button class="btn ghost sm" id="tcal">${U.icon('tuner')} Calibrar micrófono</button><label class="switch sm">Sonidos de guía<input type="checkbox" id="tsnd" ${S.settings.tunerSound !== false ? 'checked' : ''}></label></div><p class="small mut" style="margin-bottom:0">Consejo: afina siempre subiendo hacia la nota; si te pasas, baja un poco y vuelve a subir.</p></div></div>`;
     const paintStrings = () => { $('#strs', el).innerHTML = tuning.map((m, i) => `<button data-s="${i}" class="${tuned.has(i) ? 'on' : ''} ${target === i ? 'tgt' : ''}">${6 - i}ª<small>${M.midiName(m)}</small></button>`).join(''); };
     const dial = (cents, on) => {
       const ang = Math.max(-50, Math.min(50, cents || 0)) / 50 * 60, ok = on && Math.abs(cents) <= 5;
@@ -137,18 +137,22 @@
       $('#dial', el).innerHTML = s;
     };
     dial(0, false); paintStrings();
+    $('#tsnd', el).onchange = e => { S.settings.tunerSound = e.target.checked; A.save(); };
     const calib = auto => { const box = document.createElement('div'); box.className = 'mc-overlay'; document.body.appendChild(box); let dis = null; const close = () => { box.remove(); if (dis) dis(); }; box.onclick = e => { if (e.target === box) close(); }; dis = micCheck(box, () => { close(); }, { auto, own: true }); };
     $('#tcal', el).onclick = () => calib(true);
     if (P.needsMicCheck() && !P.micAsked && !P.active) { P.micAsked = true; calib(false); }
     $('#tun', el).onchange = e => { S.settings.tuning = e.target.value; tuning = M.TUNINGS[e.target.value]; tuned.clear(); A.save(); paintStrings(); };
-    $('#strs', el).onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; target = +b.dataset.s; M.pluck(tuning[target], 0, 0.5, 2.2); paintStrings(); };
-    let lastHeard = 0;
+    // Tocar un botón solo hace sonar la nota de referencia; el afinador reconoce solo qué cuerda estás tocando
+    $('#strs', el).onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; const k = +b.dataset.s; M.pluck(tuning[k], 0, 0.5, 2.2); b.classList.add('ref'); setTimeout(() => b.classList.remove('ref'), 900); };
+    let lastHeard = 0, lastTick = 0;
     wireMic(el, fr => {
       const now = performance.now();
       if (fr.stable === null || fr.stable === undefined) { if (now - lastHeard > 1500 && smooth !== null) { smooth = null; dial(0, false); $('#tinfo', el).textContent = 'Toca una cuerda al aire y déjala sonar'; } return; }
       let m = fr.stable; lastHeard = now;
-      let i = target >= 0 ? target : 0, best = 99;
-      if (target < 0) tuning.forEach((t, j) => { const d = Math.abs(m - t); if (d < best) { best = d; i = j; } });
+      // Cuerda más cercana, con un poco de “memoria” para que no salte entre cuerdas
+      let i = 0, best = 99; tuning.forEach((t, j) => { const d = Math.abs(m - t); if (d < best) { best = d; i = j; } });
+      if (target >= 0 && target !== i && Math.abs(m - tuning[target]) < best + 0.8) i = target;
+      if (i !== target) { target = i; paintStrings(); }
       // Si el micrófono capta la octava (armónico), la doblamos hacia la cuerda que estás afinando
       const d0 = m - tuning[i], oct = Math.round(d0 / 12); if (oct && Math.abs(d0 - oct * 12) < 1) m -= oct * 12;
       if (smooth !== null && Math.abs(m - smooth) > 0.8) smooth = null;
@@ -158,7 +162,10 @@
       $('#tnote', el).textContent = M.NOTE_ES[((Math.round(ref) % 12) + 12) % 12];
       $('#tinfo', el).textContent = `Cuerda ${6 - i}ª · ${cents > 0 ? '+' : ''}${cents} cents · ${Math.abs(cents) <= 5 ? '¡Afinada!' : cents < 0 ? 'Aprieta la clavija (sube)' : 'Afloja la clavija (baja)'}`;
       dial(cents, true);
-      if (Math.abs(cents) <= 6) { okTime[i] = (okTime[i] || 0) + 1; if (okTime[i] === 8 && !tuned.has(i)) { tuned.add(i); paintStrings(); A.toast(`Cuerda ${6 - i}ª afinada ✓`); if (tuned.size === 6) { A.say('¡Toda tu guitarra está afinada! Suena hermosa.', 'cheer'); onAll && onAll(); } } }
+      const ac = Math.abs(cents);
+      // Sonido que se acelera cuando te acercas a la nota
+      if (ac > 6 && ac <= 35 && S.settings.tunerSound !== false && now - lastTick > 140 + ac * 16) { lastTick = now; M.beep(1500 + (35 - ac) * 22, 0, 0.04, 0.09); }
+      if (ac <= 6) { okTime[i] = (okTime[i] || 0) + 1; if (okTime[i] === 8) { if (S.settings.tunerSound !== false) M.chime(false); el.querySelector('.dial')?.classList.add('okp'); setTimeout(() => el.querySelector('.dial')?.classList.remove('okp'), 700); if (!tuned.has(i)) { tuned.add(i); paintStrings(); A.toast(`Cuerda ${6 - i}ª afinada ✓`); if (tuned.size === 6) { setTimeout(() => S.settings.tunerSound !== false && M.chime(true), 450); A.toast('¡Toda tu guitarra está afinada! 🎉', 3500); onAll && onAll(); } } } }
       else okTime[i] = 0;
     });
   }
@@ -266,14 +273,34 @@
   function frame(inner, foot, mood, text, spoken, onProgress) {
     const el = $('#pc'), pl = $('#player'); const n = L.steps.length;
     el.innerHTML = `<div class="ptop"><button class="x" data-x aria-label="Cerrar">×</button><div class="bar"><i style="width:${idx / n * 100}%"></i></div><span class="small mut" style="font-weight:800">${idx + 1}/${n}</span>
+      <button class="x" data-vctl aria-label="Voz del tutor: velocidad y volumen" aria-expanded="${!!P.vOpen}">${U.icon('speaker')}</button>
       ${A.Voice.supported() ? `<button class="x" data-voice aria-pressed="${A.Voice.on}" title="Comandos de voz: di “siguiente”, “repite” o “listo”">${U.icon('mic')}</button>` : ''}</div>
-      <div class="pbody"><div class="small mut" style="font-weight:800">Día ${L.n} · ${esc(L.title)}</div>${A.coach(text, mood)}${inner}</div><div class="pfoot">${foot}</div>`;
+      ${vctl()}<div class="pbody"><div class="small mut pday" style="font-weight:800">Día ${L.n} · ${esc(L.title)}</div>${A.coach(text, mood)}${inner}</div><div class="pfoot">${foot}</div>`;
     pl.scrollTop = 0; A.paintVoice();
-    $('[data-x]', el).onclick = close;
+    $('[data-x]', el).onclick = close; wireVctl(el);
     shownAt = performance.now();
     return A.speak(spoken || text, null, onProgress);
   }
   const DECO = `<div class="pdeco" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i>${['♪', '♫', '♩', '♬', '♪'].map((n, i) => `<span style="--i:${i}">${n}</span>`).join('')}</div>`;
+  // Controles de la voz del tutor dentro de la lección: velocidad, volumen, repetir y silenciar
+  function vctl() {
+    const st = A.S.settings, r = st.rate || 1, v = st.vol ?? 1;
+    return `<div class="vctl" ${P.vOpen ? '' : 'hidden'}><div class="vc-row"><label for="vc-rate">${U.icon('play')} Velocidad</label><input type="range" id="vc-rate" min="0.7" max="1.5" step="0.05" value="${r}"><b id="vc-rv">${r.toFixed(2).replace(/0$/, '')}×</b></div>
+      <div class="vc-row"><label for="vc-vol">${U.icon('speaker')} Volumen</label><input type="range" id="vc-vol" min="0" max="1" step="0.05" value="${v}"><b id="vc-vv">${Math.round(v * 100)}%</b></div>
+      <div class="row" style="justify-content:center"><button class="btn soft sm" id="vc-rep">↺ Repetir</button><button class="btn ghost sm" id="vc-mute" aria-pressed="${!st.voice}">${st.voice ? 'Silenciar al tutor' : 'Activar la voz'}</button></div></div>`;
+  }
+  function replay() { clearTimeout(autoT); step(); }
+  function wireVctl(el) {
+    const st = A.S.settings, b = $('[data-vctl]', el), box = $('.vctl', el);
+    b.onclick = () => { P.vOpen = !P.vOpen; box.hidden = !P.vOpen; b.setAttribute('aria-expanded', P.vOpen); };
+    const rate = $('#vc-rate', el), vol = $('#vc-vol', el);
+    rate.oninput = () => { st.rate = +rate.value; $('#vc-rv', el).textContent = st.rate.toFixed(2).replace(/0$/, '') + '×'; if (window.Voz) Voz.live(st.rate, null); };
+    rate.onchange = () => { A.save(); if (!(window.Voz && Voz.ready() && st.accent === true)) { replay(); } };
+    vol.oninput = () => { st.vol = +vol.value; $('#vc-vv', el).textContent = Math.round(st.vol * 100) + '%'; if (window.Voz) Voz.live(null, st.vol); };
+    vol.onchange = () => { A.save(); if (!(window.Voz && Voz.ready() && st.accent === true)) { replay(); } };
+    $('#vc-rep', el).onclick = () => replay();
+    $('#vc-mute', el).onclick = () => { st.voice = !st.voice; A.save(); if (!st.voice) A.hush(); const m = $('#vc-mute', el); m.textContent = st.voice ? 'Silenciar al tutor' : 'Activar la voz'; m.setAttribute('aria-pressed', !st.voice); if (st.voice) replay(); };
+  }
   // Avance automático: cuando el tutor termina de explicar, pasa solo al siguiente paso
   let autoT = null, shownAt = 0;
   // Si la voz terminó demasiado rápido (o falló), damos tiempo para leer
@@ -297,8 +324,9 @@
   function wireHold() { P.hold = false; const h = $('#hold'); if (!h) return; h.onclick = () => { P.hold = !P.hold; clearTimeout(autoT); const b = $('#next'); if (b) b.classList.remove('auto'); h.textContent = P.hold ? 'Pausado' : 'Pausar'; h.setAttribute('aria-pressed', P.hold); }; }
   const NEXT = (label = 'Continuar', on = true) => `<button class="btn" id="next" ${on ? '' : 'disabled'}>${label}</button>`;
 
+  let stepTok = 0;
   function step() {
-    cleanup(); A.hush();
+    cleanup(); A.hush(); stepTok++;
     if (idx >= L.steps.length) return finish();
     const s = L.steps[idx]; canNext = false;
     A.Voice.handler = t => { if (/siguiente|listo|continu|ya/.test(t) && canNext) go(); else if (/repit|otra vez|escuchar/.test(t)) A.speak($('.coach .bubble').textContent); else if (/ayuda/.test(t)) A.speak('Di siguiente para avanzar, repite para escucharme otra vez.'); };
@@ -311,7 +339,7 @@
     const nb = $('#next'); if (nb) nb.onclick = () => canNext && go();
   }
   const MIC_STEPS = new Set(['chord', 'notes', 'changes', 'strum', 'tune']);
-  function go() { idx++; step(); }
+  function go() { clearTimeout(autoT); const b = $('#pc .pbody'); if (b && !b.classList.contains('out')) { b.classList.add('out'); A.hush(); const i0 = idx; setTimeout(() => { if (idx === i0 && P.active) { idx++; step(); } }, 200); } else if (!b) { idx++; step(); } }
 
   const STEPS = {
     say(s) {
@@ -319,18 +347,18 @@
       let kar = () => { };
       const pr = frame(`<section class="sayscene ${first ? 'hello' : last ? 'bye' : ''}"><div class="sayart">${first ? `<div class="daybadge"><small>Día</small><b>${L.n}</b></div>` : last ? '<div class="daybadge done"><b>✓</b></div>' : Scenes.S.wave()}</div><p class="saytext kara">${s.t}</p></section>`,
         NEXT() + HOLD, first ? 'cheer' : 'happy', s.t, s.t, p => kar(p));
-      kar = karaoke($('.saytext')); setNext(true); wireHold();
-      pr.then(spoke => { kar(1); if (!spoke) setTimeout(() => autoNext(1200), readMs(s.t) - 1200); else autoNext(1700, readMs(s.t) * 0.55); });
+      $('#pc .pbody > .coach').classList.add('solo'); kar = karaoke($('.saytext')); setNext(true); wireHold();
+      const tk = stepTok; pr.then(spoke => { if (tk !== stepTok) return; kar(1); if (!spoke) setTimeout(() => autoNext(1200), readMs(s.t) - 1200); else autoNext(1700, readMs(s.t) * 0.55); });
     },
     learn(s) {
       const sc = Scenes.render(s.h, s.t), spoken = s.h + '. ' + s.t.replace(/<[^>]+>/g, ''), hl = (s.h.length + 2) / spoken.length;
       let kar = () => { }, lit = () => { };
-      const pr = frame(`<section class="learn2 card"><div class="scene-wrap sc-${sc.kind}">${sc.html}</div><div class="ltext"><span class="eyebrow">${A.pick(['Te cuento', 'Mira esto', 'Esto es clave'])}</span><h2>${esc(s.h)}</h2><p class="kara">${s.t}</p></div></section>`,
-        NEXT('Entendido') + HOLD, 'happy', '<b>' + esc(s.h) + '</b>', spoken, p => { lit(p); kar(Math.max(0, (p - hl) / (1 - hl))); });
+      const pr = frame(`<section class="learn2 card"><div class="scene-wrap sc-${sc.kind}">${sc.html}</div><div class="ltext"><span class="eyebrow">Paso ${idx + 1} de ${L.steps.length}</span><h2>${esc(s.h)}</h2><p class="kara">${s.t}</p></div></section>`,
+        NEXT('Entendido') + HOLD, 'happy', A.pick(['Mira esto 👇', 'Te cuento algo importante 👇', 'Esto te va a servir 👇', 'Fíjate en esto 👇']), spoken, p => { lit(p); kar(Math.max(0, (p - hl) / (1 - hl))); });
       kar = karaoke($('.learn2 .kara')); lit = Scenes.wire($('.scene-wrap'), spoken);
       setNext(true); A.addXP(2, L.skill); wireHold();
       const nx = L.steps[idx + 1]; if (nx && window.Voz && Voz.ready()) Voz.prefetch(nx.k === 'learn' ? nx.h + '. ' + nx.t.replace(/<[^>]+>/g, '') : nx.t || nx.q || '', A.S.settings.tutor);
-      pr.then(spoke => { lit(1); kar(1); if (!spoke) setTimeout(() => autoNext(1400), readMs(spoken) - 1400); else autoNext(1700, readMs(spoken) * 0.55); });
+      const tk = stepTok; pr.then(spoke => { if (tk !== stepTok) return; lit(1); kar(1); if (!spoke) setTimeout(() => autoNext(1400), readMs(spoken) - 1400); else autoNext(1700, readMs(spoken) * 0.55); });
     },
     chord(s) {
       frame(`<div class="stage"><div class="card">${U.chordSVG(s.c, { label: s.c + ' · ' + M.chordEs(s.c) })}<div class="row" style="justify-content:center;margin-top:8px"><button class="btn soft sm" id="hear">${U.icon('speaker')} Escuchar cómo suena</button></div></div><div id="chk"></div></div>`,
@@ -425,7 +453,7 @@
     },
     song(s) {
       const so = A.songById(s.id);
-      frame(`<section class="card"><div class="song" style="box-shadow:none;border:0;padding:0"><span class="art" style="background:var(--pri)">${esc(so.t[0])}</span><span><b>${esc(so.t)}</b><small>${esc(so.a)}</small></span></div>
+      frame(`<section class="card"><div class="song" style="box-shadow:none;border:0;padding:0"><span class="art" data-cover-t="${esc(so.t)}" data-cover-a="${esc(so.a || '')}" style="background:var(--pri)"><span class="ini">${esc(so.t[0])}</span></span><span><b>${esc(so.t)}</b><small>${esc(so.a)}</small></span></div>
         <p class="mut">Se juega como un videojuego: los acordes avanzan con la música y yo te escucho. Puedes bajar la velocidad y usar capo.</p><button class="btn" id="play">${U.icon('play')} Jugar la canción</button><button class="btn ghost" id="sok" style="margin-left:8px">Ya la toqué</button></section>`, NEXT('Continuar', false), 'cheer', `¡Hora de tocar ${so.t}!`);
       $('#play').onclick = () => P.song(so, () => setNext(true)); $('#sok').onclick = () => setNext(true);
     },

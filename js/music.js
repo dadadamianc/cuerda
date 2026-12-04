@@ -183,6 +183,13 @@
     let k = 0;
     order.forEach(i => { if (ms[i] === null) return; if (dir === 'U' && k > 3) return; pluck(ms[i], t0 + k * 0.014, gain * (dir === 'U' ? 0.7 : 1), dur); k++; });
   }
+  // Sonidos agudos del afinador (por encima del rango de la guitarra, para no confundir al micrófono)
+  function beep(f, when = 0, dur = 0.07, vol = 0.18, type = 'sine') {
+    const a = audio(), t = when || a.currentTime + 0.01, o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function chime(all) { const a = audio(), t = a.currentTime + 0.02; (all ? [1568, 2093, 2637, 3136] : [2093, 2637]).forEach((f, i) => beep(f, t + i * 0.1, 0.35, 0.16, 'triangle')); }
   function click(when, accent) {
     const a = audio(); const o = a.createOscillator(), g = a.createGain();
     o.frequency.value = accent ? 1760 : 1180; o.type = 'triangle';
@@ -323,7 +330,8 @@
       if (Ear.hist.length >= 3) { const h = Ear.hist.slice().sort((a, b) => a - b), md = h[h.length >> 1]; const near = Ear.hist.filter(x => Math.abs(x - md) < 0.35); fr.stable = near.reduce((a, b) => a + b, 0) / near.length; }
       Ear.frame = fr; Ear.listeners.forEach(fn => { try { fn(fr); } catch (e) { console.warn(e); } });
     },
-    listen(fn) { Ear.listeners.add(fn); return () => Ear.listeners.delete(fn); },
+    // El micrófono se apaga solo cuando ninguna pantalla lo está usando
+    listen(fn) { Ear.listeners.add(fn); clearTimeout(Ear.idle); return () => { Ear.listeners.delete(fn); if (!Ear.listeners.size) { clearTimeout(Ear.idle); Ear.idle = setTimeout(() => { if (!Ear.listeners.size && Ear.on) Ear.stop(); }, 2500); } }; },
     setGain(g) { Ear.gain = Math.max(0.5, Math.min(12, g || 1)); if (Ear.amp) Ear.amp.gain.value = Ear.gain; },
     // Mide el ruido ambiente durante ms milisegundos y ajusta la compuerta
     calibrate(ms = 1800) {
@@ -362,6 +370,6 @@
   const midiName = (m, es = true) => { const r = Math.round(m); return (es ? NOTE_ES : NOTE_EN)[(r % 12 + 12) % 12] + (Math.floor(r / 12) - 1); };
   const tabMidi = (s, f, tuning) => (tuning ? tuning[6 - s] : STRING_MIDI[s]) + f;
 
-  window.Music = { NOTE_EN, NOTE_ES, FLAT_EN, OPEN, STRING_MIDI, TUNINGS, QUAL, QUAL_ES, SHAPES, OPEN_SET, pcOf, parseChord, chordEs,
+  window.Music = { beep, chime, NOTE_EN, NOTE_ES, FLAT_EN, OPEN, STRING_MIDI, TUNINGS, QUAL, QUAL_ES, SHAPES, OPEN_SET, pcOf, parseChord, chordEs,
     transpose, shapeFor, shapeMidis, bestCapo, audio, pluck, strum, click, drone, Scheduler, Ear, yin, chordScore, midiName, tabMidi };
 })();

@@ -18,7 +18,7 @@
       <details class="more"><summary>Ver todas las paletas (${Object.keys(TH.T).length})</summary>${fams}</details></div>`;
   }
   function tutorGallery(sel) {
-    return `<div class="tutors">${Object.entries(U.TUTORS).map(([k, t]) => `<div class="tcard ${sel === k ? 'on' : ''}"><button class="tpick" data-tutor-pick="${k}" aria-pressed="${sel === k}">${U.tutorSVG(k, 'happy', 'tutor')}<span><b>${esc(t.name)}</b><small>${esc(t.from)}</small><em class="vibe">${esc(t.vibe || '')}</em></span></button><p class="small mut">${esc(t.bio)}</p><button class="btn soft sm" data-hear="${k}">${U.icon('speaker')} Oír su voz</button></div>`).join('')}</div>`;
+    return `<div class="tutors">${Object.entries(U.TUTORS).map(([k, t]) => `<div class="tcard ${sel === k ? 'on' : ''}"><button class="tpick" data-tutor-pick="${k}" aria-pressed="${sel === k}">${U.tutorSVG(k, 'happy', 'tutor')}<span><b>${esc(t.name)}</b><em class="vibe">${esc(t.vibe || '')}</em></span></button><p class="small mut">${esc(t.bio)}</p><button class="btn soft sm" data-hear="${k}">${U.icon('speaker')} Oír su voz</button></div>`).join('')}</div>`;
   }
 
   // Conectar apps de música (Spotify por conector, o importando lo que exportas/copias de cualquier app)
@@ -28,7 +28,7 @@
     const live = app && app.id === 'spotify' && (A.IN_CLAUDE || A.spotifyPKCE());
     return `<div class="apps">${TS.APPS.map(a => `<button class="appc ${T.sources.includes(a.name) ? 'got' : ''}" data-app="${a.id}" aria-pressed="${musicSel === a.id}"><i style="background:${a.color}">${esc(a.name[0])}</i><span>${esc(a.name)}</span>${T.sources.includes(a.name) ? '<em>✓</em>' : ''}</button>`).join('')}</div>
       ${app ? `<div class="card appbox" style="--appc:${app.color}"><h3>${esc(app.name)}</h3>
-        ${live ? `<div class="row" style="margin:8px 0 12px"><button class="btn" data-act="sp-connect">${U.icon('music')} Conectar mi Spotify</button>${!A.IN_CLAUDE && A.spId() ? '<button class="linkb" data-act="sp-setup">Usar otra app de Spotify</button>' : ''}${A.IN_CLAUDE && A.caps.spotify !== 'connected' ? `<span class="small mut">Si te pide permiso, acéptalo. Si aún no conectaste Spotify en Claude: Configuración → Conectores → Spotify (puede ser otra cuenta y otro correo).</span>` : ''}</div><p class="small mut">O también:</p>` : ''}
+        ${live ? `${A.spLinked() ? '<div class="note okline">✓ Tu Spotify ya está conectado a tu cuenta de Cuerda. Funciona en todos tus dispositivos.</div>' : ''}<div class="row" style="margin:8px 0 12px"><button class="btn" data-act="sp-connect">${U.icon('music')} ${A.spLinked() ? 'Actualizar mi música de Spotify' : 'Conectar mi Spotify'}</button>${!A.IN_CLAUDE && A.spId() ? '<button class="linkb" data-act="sp-setup">Usar otra app de Spotify</button>' : ''}${A.IN_CLAUDE && A.caps.spotify !== 'connected' ? `<span class="small mut">Si te pide permiso, acéptalo. Si aún no conectaste Spotify en Claude: Configuración → Conectores → Spotify (puede ser otra cuenta y otro correo).</span>` : ''}</div><p class="small mut">O también:</p>` : ''}
         <label class="lab" for="m-paste">Pega tu lista ${hint(app)}</label><textarea class="inp" id="m-paste" placeholder="${esc(app.how)}"></textarea>
         <div class="row" style="margin-top:8px"><button class="btn ${live ? 'ghost' : ''}" data-act="m-paste">Traer estas canciones</button>
         ${app.export ? `<label class="btn ghost" for="m-file">${U.icon('paste')} Subir archivo exportado</label><input type="file" id="m-file" class="hide" accept=".json,.csv,.txt" multiple>` : ''}</div>
@@ -38,7 +38,7 @@
   }
   async function musicAction(act, el) {
     if (act === 'sp-connect') {
-      if (A.spotifyPKCE()) return A.spotifyLogin();
+      if (A.spotifyPKCE()) { if (A.spLinked()) { el.disabled = true; el.textContent = 'Trayendo tu música…'; await A.spotifyRefresh(); return refresh(); } return A.spotifyLogin(); }
       el.disabled = true; el.textContent = 'Conectando…';
       try { const plays = await TS.Spotify.pull(); A.caps.spotify = 'connected'; await A.absorb(plays, 'Spotify'); }
       catch (e) { const c = e && e.code; A.toast(c === 'server_not_connected' ? 'Primero conecta Spotify en Claude: Configuración → Conectores → Spotify. Luego vuelve y toca “Conectar”.' : c === 'needs_reauth' ? 'Tu Spotify necesita reconectarse en Configuración → Conectores.' : c === 'none' ? 'Esta conexión funciona dentro de Claude. Aquí puedes pegar tu lista o subir tu historial.' : 'No pude leer tu Spotify ahora. Prueba pegando una playlist.', 6500); }
@@ -106,26 +106,28 @@
   /* ---------- Voces con acento ---------- */
   let vozSel = 'gemini', vozMsg = '';
   function voicePanel() {
-    if (A.IN_CLAUDE) return `<div class="note">Dentro de Claude se usan las voces de Claude. En tu enlace de Cuerda cada tutor puede hablar con el acento de su ciudad.</div>`;
-    const c = window.Voz && Voz.cfg(), own = Voz.get(), on = c && S().settings.accent !== false;
-    const P = MyAI.P, list = ['gemini', 'openai'];
+    if (A.IN_CLAUDE) return `<div class="note">Dentro de Claude se usan las voces de Claude.</div>`;
     const dev = window.speechSynthesis ? speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang)) : [];
-    const devLine = Object.entries(U.TUTORS).map(([k, t]) => { const v = A.devVoice(k); return `<li><b>${esc(t.name)}</b>: ${v ? esc(v.name) + ' <span class="mut">(' + esc(v.lang) + ')</span>' : '<span class="mut">voz por defecto</span>'}</li>`; }).join('');
-    return `<div class="vozbox ${on ? 'on' : ''}">
-      <div class="fh"><span class="ic">${U.icon('speaker')}</span><div><h3>Voces con acento</h3><p class="small mut">Cada tutor habla con el acento de su ciudad: paisa, tapatío, porteño, chilango, caleño, chileno y limeño.</p></div></div>
-      ${c ? `<div class="note okline">✓ Activas con ${esc(P[c.provider].name)}${own && own.key ? '' : ' (tu IA conectada)'}.</div>
-        <label class="switch">Usar voces con acento<input type="checkbox" id="set-accent" ${S().settings.accent !== false ? 'checked' : ''}></label>
-        ${own && own.key ? '<button class="btn ghost sm" data-act="voz-off">Quitar esta clave de voz</button>' : ''}` :
-      `<p class="small">Se generan con tu propia cuenta de <b>Google Gemini</b> (tiene plan gratis con límite diario) u <b>OpenAI</b> (se paga por uso). Si ya conectaste una de esas en “Mi IA”, se activan solas.</p>
-        <div class="row">${list.map(k => `<button class="chip" data-vozp="${k}" aria-pressed="${vozSel === k}">${esc(P[k].name)}${P[k].free ? ' · gratis' : ''}</button>`).join('')}</div>
-        <ol class="steps-ol">${P[vozSel].steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
-        <a class="btn soft sm" href="${P[vozSel].get}" target="_blank" rel="noopener">Crear mi clave en ${esc(P[vozSel].name)} ↗</a>
-        <label class="lab" for="voz-key">Pega tu clave</label><input class="inp" id="voz-key" type="password" autocomplete="off" placeholder="Tu clave de ${esc(P[vozSel].name)}">
-        <div class="row" style="margin-top:10px"><button class="btn" data-act="voz-connect">Activar voces con acento</button><span class="small">${vozMsg}</span></div>
-        <p class="tiny mut">La clave se guarda solo en este dispositivo. Cada frase se genera una vez y queda guardada para no gastar de nuevo.</p>`}
-      <details class="devv"><summary>Voces del dispositivo (cuando no hay voces con acento)</summary>
-        <ul class="small">${devLine}</ul>
-        <p class="small mut">${dev.length} voces en español instaladas. En iPhone y iPad puedes descargar más gratis: Ajustes → Accesibilidad → Contenido leído → Voces → Español. Por ejemplo: Colombia (Carlos, Soledad), México (Juan, Paulina), Argentina (Diego, Isabela) y Chile (Francisca). Cuerda las elige solas según el país y si el tutor es hombre o mujer.</p></details></div>`;
+    const tv = S().settings.tvoice || {}, c = window.Voz && Voz.cfg(), ai = S().settings.accent === true && c;
+    const rows = Object.entries(U.TUTORS).map(([k, t]) => { const v = A.devVoice(k);
+      return `<div class="vrow">${U.tutorSVG(k, 'happy', 'tutor mini')}<b>${esc(t.name)}</b>
+        <select class="inp" data-tvoice="${k}" ${ai ? 'disabled' : ''}><option value="">Automática${v && !tv[k] ? ' (' + esc(v.name.replace(/\s*\(.*\)/, '')) + ')' : ''}</option>${dev.map(d => `<option value="${esc(d.name)}" ${tv[k] === d.name ? 'selected' : ''}>${esc(d.name.replace(/\s*\(.*\)/, ''))} · ${esc(d.lang)}</option>`).join('')}</select>
+        <button class="btn soft sm" data-hear="${k}">${U.icon('speaker')}</button></div>`; }).join('');
+    return `<div class="vozbox on">
+      <div class="fh"><span class="ic">${U.icon('speaker')}</span><div><h3>Voces de tus tutores</h3><p class="small mut">Usan las voces de tu dispositivo, sin cuentas ni pagos. Cada tutor tiene su propia voz y su tono; si quieres, cámbiala aquí.</p></div></div>
+      ${ai ? `<div class="note okline">Ahora tus tutores hablan con voces creadas con ${esc(MyAI.P[c.provider].name)}.</div>` : ''}
+      <div class="vrows">${rows}</div>
+      <p class="small mut">${dev.length} ${dev.length === 1 ? 'voz' : 'voces'} en español en este dispositivo. ¿Quieres más? Se descargan gratis: <b>iPhone/iPad</b>: Ajustes → Accesibilidad → Contenido leído → Voces → Español. <b>Android</b>: Ajustes → Idioma → Salida de texto a voz. <b>Computador</b>: Configuración de voz del sistema.</p>
+      <details class="devv" ${S().settings.accent === true ? 'open' : ''}><summary>Crear voces diferentes con IA (opcional)</summary>
+        ${c ? `<label class="switch">Usar voces creadas con ${esc(MyAI.P[c.provider].name)}<input type="checkbox" id="set-accent" ${S().settings.accent === true ? 'checked' : ''}></label>
+          ${(Voz.get() || {}).key ? '<button class="btn ghost sm" data-act="voz-off">Quitar esta clave de voz</button>' : ''}` :
+        `<p class="small">Si quieres voces más naturales y distintas, puedes crearlas con tu propia cuenta de <b>Google Gemini</b> (tiene plan gratis con límite diario) o de <b>OpenAI</b>. Es opcional: Cuerda funciona igual sin esto.</p>
+        <div class="row">${['gemini', 'openai'].map(k => `<button class="chip" data-vozp="${k}" aria-pressed="${vozSel === k}">${esc(MyAI.P[k].name)}</button>`).join('')}</div>
+        <ol class="steps-ol">${MyAI.P[vozSel].steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+        <a class="btn soft sm" href="${MyAI.P[vozSel].get}" target="_blank" rel="noopener">Crear mi clave ↗</a>
+        <label class="lab" for="voz-key">Pega tu clave</label><input class="inp" id="voz-key" type="password" autocomplete="off" placeholder="Tu clave de ${esc(MyAI.P[vozSel].name)}">
+        <div class="row" style="margin-top:10px"><button class="btn" data-act="voz-connect">Crear voces con IA</button><span class="small">${vozMsg}</span></div>
+        <p class="tiny mut">La clave se guarda solo en este dispositivo.</p>`}</details></div>`;
   }
   function refreshVoz() { const el = $('#vozp'); if (el) el.innerHTML = voicePanel(); }
   function refreshAI() { const el = $('#aip'); if (el) el.innerHTML = aiPanel(); }
@@ -173,7 +175,7 @@
         <label class="lab">Minutos al día <span class="mut small">(tu meta mínima)</span></label><div class="row">${[10, 15, 20, 30, 45, 60].map(g => chip('data-ob-goal', g, d.goal === g, g + ' min')).join('')}</div>
         ${nav('Continuar', !!d.exp)}`;
     else if (st === 6) body = `<h2>Conecta tu música</h2><p class="mut">Así aprendes con lo que de verdad escuchas. Puede ser una cuenta distinta a la de esta app. Conecta una o varias.</p><div id="mc">${musicConnect()}</div>${nav((s.taste.hist.top || []).length ? 'Continuar' : 'Continuar', true, (s.taste.hist.top || []).length ? '' : 'Saltar por ahora')}`;
-    else if (st === 7) body = `<h2>Conecta tu IA <span class="mut small">(opcional)</span></h2><p class="mut">Con una IA, Cuerda prepara solas las canciones completas que pidas, te recomienda música y responde tus dudas. Con <b>Google Gemini</b> (gratis) u <b>OpenAI</b>, además, tus tutores hablan con el acento real de su ciudad. Elige la que quieras; varias tienen plan gratis.</p><div id="aip">${aiPanel()}</div>${nav(window.MyAI && MyAI.ready() || A.IN_CLAUDE ? 'Continuar' : 'Continuar', true, window.MyAI && MyAI.ready() || A.IN_CLAUDE ? '' : 'Ahora no')}`;
+    else if (st === 7) body = `<h2>Conecta tu IA <span class="mut small">(opcional)</span></h2><p class="mut">Con una IA, Cuerda prepara solas las canciones completas que pidas, te recomienda música y responde tus dudas. Elige la que quieras; varias tienen plan gratis.</p><div id="aip">${aiPanel()}</div>${nav(window.MyAI && MyAI.ready() || A.IN_CLAUDE ? 'Continuar' : 'Continuar', true, window.MyAI && MyAI.ready() || A.IN_CLAUDE ? '' : 'Ahora no')}`;
     else if (st === 8) body = `<h2>Tus gustos</h2><div id="tp">${tastePicker()}</div>${nav('¡Listo, empecemos!')}`;
     const art = st === 4 ? U.tutorSVG(s.settings.tutor, 'cheer', 'tutor big') : `<div class="brandart">${U.logo('logo', st === 0)}${U.wordmark(st === 0)}</div>`;
     root.innerHTML = `<main class="onb"><div class="art">${art}<div class="floaty">${['♪', '♫', '♬', '♩'].map((n, i) => `<span style="--i:${i}">${n}</span>`).join('')}</div></div><section class="form">${dots}${body}</section></main>`;
@@ -197,7 +199,7 @@
     const nav = NAV.map(n => `<a href="#${n[0]}" ${view === n[0] ? 'aria-current="page"' : ''}>${U.icon(n[2])}<span>${n[1]}</span></a>`);
     const st = A.streak();
     root.innerHTML = `<div class="app"><aside class="side"><div class="brand">${U.logo()}Cuerda</div><nav class="nav">${nav.join('')}</nav>
-      <a class="me" href="#perfil">${U.tutorSVG(S().settings.tutor, 'happy', 'tutor mini')}<span><b>${esc(S().profile.name)}</b><br><span class="mut tiny">${A.plural(st, 'día', 'días')} de racha</span></span></a><a class="ver-l" href="#perfil-novedades">Versión ${VER}</a></aside>
+      <a class="me" href="#perfil">${U.tutorSVG(S().settings.tutor, 'happy', 'tutor mini')}<span><b>${esc(S().profile.name)}</b><br><span class="mut tiny">${A.plural(st, 'día', 'días')} de racha</span></span></a><span class="ver-l">Versión ${VER}</span></aside>
       <main class="main view-in" id="view"><div class="mtop"><span class="brand">${U.logo()}Cuerda</span><a href="#perfil" aria-label="Tu perfil">${U.tutorSVG(S().settings.tutor, 'happy', 'tutor mini')}</a></div>${html}</main><nav class="bottom">${nav.filter((_, i) => i !== 5).join('')}</nav></div>`;
   }
   function ring(frac) { const r = 54, c = 2 * Math.PI * r; return `<svg viewBox="0 0 132 132"><defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="var(--pri)"/><stop offset="1" stop-color="var(--acc)"/></linearGradient></defs><circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--soft)" stroke-width="14"/>${frac > 0 ? `<circle class="ringv" cx="66" cy="66" r="${r}" fill="none" stroke="url(#rg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${c * Math.min(1, frac)} ${c}"/>` : ''}</svg>`; }
@@ -208,7 +210,7 @@
   const tileBg = h => { const c = ['--pri', '--sec', '--acc'][h % 3], k = 22 + (h % 4) * 8; return `linear-gradient(${125 + (h % 5) * 12}deg,var(${c}),color-mix(in oklch,var(${c}),#fff ${k}%))`; };
   function tile(t, a, why) {
     const have = A.findSong(t, a), best = have && S().prog.best[have.id], h = hue(t + a);
-    return `<button class="tile" data-play-t="${esc(t)}" data-play-a="${esc(a || '')}"><span class="art" style="background:${tileBg(h)}">${esc((t[0] || '♪').toUpperCase())}<i>${U.icon('play')}</i></span><b>${esc(t)}</b><small>${esc(a || '')}</small>
+    return `<button class="tile" data-play-t="${esc(t)}" data-play-a="${esc(a || '')}"><span class="art" data-cover-t="${esc(t)}" data-cover-a="${esc(a || '')}" style="background-color:transparent;background:${tileBg(h)};${Covers.cached(t, a) ? `background-image:url('${esc(Covers.cached(t, a))}')` : ''}">${Covers.cached(t, a) ? '' : `<span class="ini">${esc((t[0] || '♪').toUpperCase())}</span>`}<i>${U.icon('play')}</i></span><b>${esc(t)}</b><small>${esc(a || '')}</small>
       <span class="badge ${have ? 'ready' : ''}">${have ? (best ? 'Tu récord ' + best + '%' : 'Lista para tocar') : (A.hasAI() ? '✨ Se prepara sola' : 'Buscar acordes')}</span>${why ? `<em>${esc(why)}</em>` : ''}</button>`;
   }
   function shelf(title, sub, items, id) {
@@ -234,7 +236,7 @@
     const msg = ci >= LES.length ? '¡Terminaste el curso completo! Ahora a disfrutar tus canciones y crear las tuyas.' : met ? `${hi}, ${esc(s.profile.name)}. ${esc(A.cheerWord())} ¡Meta de hoy cumplida! ${rec.les ? 'Si quieres seguir, la próxima lección ya está abierta.' : ''}` : `${hi}, ${esc(s.profile.name)}. Tu meta de hoy: la lección ${l.n} y ${g} minutos de práctica.`;
     const st = A.streak();
     shell('inicio', `
-      <section class="hero">${A.coach(msg, met ? 'cheer' : 'happy')}<div class="ring">${ring(m / g)}<b><span>${m}<small>de ${g} min hoy</small></span></b></div></section>
+      <section class="hero">${A.coach(msg, met ? 'cheer' : 'happy')}<div class="ringbox"><div class="ring">${ring(m / g)}<b><span>${m}<small>min</small></span></b></div><span class="ringcap">de ${g} min hoy</span></div></section>
       <div class="today">
         <button class="card next" data-open="${l.id}"><span class="num">${l.n}</span><span class="nx"><span class="eyebrow">${met ? 'Sigue aprendiendo' : 'Lección de hoy'} · Nivel ${l.lvl}</span><h2>${esc(l.title)}</h2><span class="mut small">${l.mins} min · ${l.steps.length} pasos</span><span class="btn sm">${U.icon('play')} ${s.prog.done[l.id] ? 'Repasar' : 'Empezar'}</span></span></button>
         <div class="card"><div class="stats"><div class="stat s1"><b>${st}</b><span>${st === 1 ? 'día' : 'días'} de racha</span></div><div class="stat s2"><b>${Object.keys(s.prog.done).length}</b><span>lecciones</span></div><div class="stat s3"><b>${s.prog.xp}</b><span>puntos</span></div></div><p class="small mut" style="margin:12px 0 0">${C.PHRASES.streak(st)}</p></div>
@@ -343,12 +345,11 @@
     const s = S(), p = s.profile;
     shell('perfil', `<h1>${esc(p.name)} ${p.user ? `<span class="mut handle">${esc(p.user.startsWith('@') ? p.user : '@' + p.user)}</span>` : ''}</h1>
       <p class="mut">${A.caps.cloud ? 'Tu progreso se guarda en ' + esc(A.caps.cloud) + '.' : 'Tu progreso se guarda en este dispositivo.'}</p>
-      <div class="tabs">${[['musica', 'Mi música'], ['ia', 'Mi IA'], ['tutor', 'Tutor'], ['diseno', 'Diseño'], ['cuenta', 'Cuenta y ajustes'], ['novedades', 'Novedades']].map(x => `<a class="chip" href="#perfil-${x[0]}" aria-pressed="${(sub || 'musica') === x[0]}">${x[1]}</a>`).join('')}</div>
+      <div class="tabs">${[['musica', 'Mi música'], ['ia', 'Mi IA'], ['tutor', 'Tutor'], ['diseno', 'Diseño'], ['cuenta', 'Cuenta y ajustes']].map(x => `<a class="chip" href="#perfil-${x[0]}" aria-pressed="${(sub || 'musica') === x[0]}">${x[1]}</a>`).join('')}</div>
       ${(sub || 'musica') === 'musica' ? `<section class="card feat"><div class="fh"><span class="ic">${U.icon('music')}</span><div><h2>Conecta tu música</h2><p class="small mut">Trae lo que escuchas desde cualquier app. Puede ser otra cuenta y otro correo distintos a los de Cuerda.</p></div></div><div id="mc">${musicConnect()}</div></section><section class="card feat" style="margin-top:16px"><div id="tp">${tastePicker()}</div></section>` : ''}
       ${sub === 'ia' ? `<section class="card"><h2>Tu propia IA</h2><p class="mut">Conecta la IA que prefieras para que Cuerda prepare canciones completas, te recomiende música y responda tus preguntas.</p><div id="aip">${aiPanel()}</div></section>` : ''}
       ${sub === 'tutor' ? `<section class="card"><h2>Tu tutor</h2>${tutorGallery(s.settings.tutor)}<div id="vozp" style="margin-top:18px">${voicePanel()}</div><label class="switch">Pasar solo al siguiente paso cuando el tutor termina de explicar<input type="checkbox" id="set-auto" ${s.settings.autoNext !== false ? 'checked' : ''}></label><label class="switch">Voz del tutor<input type="checkbox" id="set-voice" ${s.settings.voice ? 'checked' : ''}></label><label class="lab" for="set-rate">Velocidad de la voz</label><input type="range" id="set-rate" min="0.7" max="1.3" step="0.05" value="${s.settings.rate}"></section>` : ''}
       ${sub === 'diseno' ? `<section class="card"><h2>Tu paleta</h2>${themeGallery(s.settings.skin, TH.suggest(p.gender, p.orient))}</section>` : ''}
-      ${sub === 'novedades' ? `<p class="mut">Cuerda usa números de versión así: 2.0.0 es un cambio total, 1.3.0 trae funciones nuevas y 1.2.1 arregla detalles.</p>${changesHTML()}<p class="small"><a href="#fuentes">Fuentes y metodología del curso</a></p>` : ''}
       ${sub === 'cuenta' ? `<section class="card"><h2>Cuenta y ajustes</h2><p class="small mut">Género: ${esc(p.gender || '—')} · Mano: ${p.hand === 'zurdo' ? 'izquierda' : 'derecha'}</p>
         <label class="lab">Meta diaria</label><div class="row">${[10, 15, 20, 30, 45, 60].map(g => chip('data-goal', g, A.goalMin() === g, g + ' min')).join('')}</div>
         <label class="lab" for="set-sens">Sensibilidad del micrófono</label><input type="range" id="set-sens" min="0.5" max="2.5" step="0.1" value="${s.settings.sens}"><button class="btn ghost sm" data-act="recal">Volver a medir el ruido del cuarto</button>
@@ -400,7 +401,7 @@
   function openChat() {
     let p = $('#fabp'); const t = A.tutor();
     if (!p) { p = document.createElement('section'); p.id = 'fabp'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Chat con tu tutor'); document.body.appendChild(p); }
-    p.innerHTML = `<header>${U.tutorSVG(S().settings.tutor, 'happy', 'tutor')}<div><b>${esc(t.name)}</b><small>${esc(t.from)}</small></div><button class="x" data-act="chat-x" aria-label="Cerrar">×</button></header>
+    p.innerHTML = `<header>${U.tutorSVG(S().settings.tutor, 'happy', 'tutor')}<div><b>${esc(t.name)}</b><small>${esc(t.vibe || 'Tu tutor')}</small></div><button class="x" data-act="chat-x" aria-label="Cerrar">×</button></header>
       <div class="chat" id="chat">${chat.length ? chat.map(m => `<div class="msg ${m[0]}">${esc(m[1])}</div>`).join('') : `<div class="msg bot">${esc(t.hi)}. Pregúntame lo que quieras: acordes, ritmo, teoría, posturas o qué canción practicar.</div>`}</div>
       <div class="quick">${['¿Por qué me duelen los dedos?', '¿Cómo hago la cejilla?', '¿Qué practico hoy?', '¿Qué es el capo?'].map(q => `<button class="chip" data-ask="${esc(q)}">${esc(q)}</button>`).join('')}</div>
       <form id="askf"><input class="inp" id="ask" placeholder="Escribe tu pregunta…" autocomplete="off">${A.Voice.supported() ? `<button type="button" class="x" data-act="ask-voice" aria-label="Dictar">${U.icon('mic')}</button>` : ''}<button class="btn sm">Enviar</button></form>`;
@@ -411,7 +412,7 @@
     const a = document.createElement('div'); a.className = 'msg bot typing'; a.innerHTML = '<i></i><i></i><i></i>'; box.appendChild(a); box.scrollTop = 1e6;
     const l = LES[Math.min(A.curIndex(), LES.length - 1)], t = A.tutor();
     let ans = null;
-    if (A.hasAI()) ans = await A.ai(`Eres ${t.name}, tutor${t.g === 'f' ? 'a' : ''} de guitarra acústica de ${t.from}, cálid${t.g === 'f' ? 'a' : 'o'} y motivador${t.g === 'f' ? 'a' : ''}, dentro de la app "Cuerda". Habla en un español latinoamericano claro, amable y neutro, sin jerga ni modismos regionales (nada de palabras como parce, che, carnal, órale o similares). Responde breve (máximo 110 palabras), concreto y práctico, en texto plano sin markdown. Nunca reproduzcas letras de canciones. El estudiante se llama ${S().profile.name}, va en la lección "${l.title}" (nivel ${l.lvl}: ${C.LEVELS[l.lvl - 1].name}). Conversación previa: ${chat.slice(-6, -1).map(m => (m[0] === 'me' ? 'Estudiante: ' : 'Tú: ') + m[1]).join(' | ')}. Pregunta: ${q}`, false, 'quick');
+    if (A.hasAI()) ans = await A.ai(`Eres ${t.name}, tutor${t.g === 'f' ? 'a' : ''} de guitarra acústica, cálid${t.g === 'f' ? 'a' : 'o'} y motivador${t.g === 'f' ? 'a' : ''}, dentro de la app "Cuerda". Habla en un español latinoamericano claro, amable y neutro, sin jerga ni modismos regionales (nada de palabras como parce, che, carnal, órale o similares). Responde breve (máximo 110 palabras), concreto y práctico, en texto plano sin markdown. Nunca reproduzcas letras de canciones. El estudiante se llama ${S().profile.name}, va en la lección "${l.title}" (nivel ${l.lvl}: ${C.LEVELS[l.lvl - 1].name}). Conversación previa: ${chat.slice(-6, -1).map(m => (m[0] === 'me' ? 'Estudiante: ' : 'Tú: ') + m[1]).join(' | ')}. Pregunta: ${q}`, false, 'quick');
     if (!ans) { const hit = C.FAQ.find(f => f[0].test(q.toLowerCase())); ans = hit ? hit[1] : 'Buena pregunta. Repasa la lección actual con calma, toca despacio con el metrónomo y escucha cada cuerda. Si es sobre un acorde, ábrelo en Herramientas → Acordes para verlo y oírlo.'; }
     a.classList.remove('typing'); a.textContent = ans; chat.push(['bot', ans]); box.scrollTop = 1e6; A.speak(ans);
   }
@@ -457,9 +458,8 @@
       const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
       const v = await r.json(); if (!v || !v.version || !newer(v.version, VER)) return;
       const box = document.createElement('div'); box.id = 'upd'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
-      box.innerHTML = `<div class="card">${U.tutorSVG(S().settings ? S().settings.tutor : 'lia', 'cheer', 'tutor')}<span class="eyebrow">Nueva versión ${esc(v.version)}</span><h2>${esc(v.title || 'Cuerda se actualizó')}</h2>
-        ${Array.isArray(v.notes) && v.notes.length ? `<ul>${v.notes.slice(0, 8).map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-        <p class="small mut">Tienes la versión ${esc(VER)}. Para seguir usando Cuerda necesitas actualizar. Tu progreso no se pierde.</p>
+      box.innerHTML = `<div class="card">${U.tutorSVG(S().settings ? S().settings.tutor : 'lia', 'cheer', 'tutor')}<span class="eyebrow">Versión ${esc(v.version)}</span><h2>Hay una versión nueva de Cuerda</h2>
+        <p class="small mut">Actualiza para seguir usando Cuerda. Tu progreso no se pierde.</p>
         <button class="btn" id="updgo">Actualizar ahora</button></div>`;
       document.body.appendChild(box); A.hush();
       $('#updgo').onclick = async () => {
@@ -522,7 +522,7 @@
     if (ds.obGoal) { d.goal = +ds.obGoal; return onboarding(); }
     if (ds.themePick) { S().settings.skin = ds.themePick; A.save(); TH.apply(ds.themePick); const tg = $('#tg'), d2 = OB.d, p = S().profile || {}; if (tg) { const open = tg.querySelector('details') && tg.querySelector('details').open; tg.outerHTML = themeGallery(ds.themePick, TH.suggest(p.gender || d2.gender, p.orient || d2.orient)); if (open) $('#tg details').open = true; } return; }
     if (ds.tutorPick) { S().settings.tutor = ds.tutorPick; A.save(); const t = U.TUTORS[ds.tutorPick]; A.speak(`${t.hi}. Vamos a tocar juntos.`, ds.tutorPick); if (root.querySelector('.onb')) onboarding(); else viewProfile('tutor'); return; }
-    if (ds.hear) { const t = U.TUTORS[ds.hear]; A.speak(`${t.hi}, de ${t.from}. ¿Tocamos juntos?`, ds.hear); return; }
+    if (ds.hear) { const t = U.TUTORS[ds.hear]; A.speak(`${t.hi}. ¿Tocamos juntos?`, ds.hear); return; }
     if (ds.app) { musicSel = musicSel === ds.app ? null : ds.app; refresh(); const ta = $('#m-paste'); if (ta) ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     if (ds.genre) { const T = S().taste, g = ds.genre; T.genres = T.genres.includes(g) ? T.genres.filter(x => x !== g) : T.genres.concat(g); T.recs = null; A.save(); refresh(); return; }
     if (ds.artist) { const T = S().taste, a = ds.artist.trim(); if (!a) return; const has = T.artists.some(x => A.low(x) === A.low(a)); T.artists = has ? T.artists.filter(x => A.low(x) !== A.low(a)) : T.artists.concat(a); tasteQ = ''; T.recs = null; A.save(); refresh(); if (!has) { clearTimeout(window._ast); window._ast = setTimeout(loadArtistSongs, 1200); } return; }
@@ -541,12 +541,12 @@
     switch (ds.act) {
       case 'sp-connect': case 'm-paste': return musicAction(ds.act, b);
       case 'ai-connect': { const k = ($('#ai-key').value || '').trim(); if (k.length < 10) { aiMsg = '<span class="badline">Pega tu clave completa.</span>'; return refreshAI(); } const sel = aiSel || (MyAI.get() && MyAI.get().provider) || 'gemini'; b.disabled = true; b.textContent = 'Conectando…'; try { await MyAI.connect(sel, k); aiMsg = ''; A.toast('¡Listo! Tu IA quedó conectada.'); A.refreshRecs(true); } catch (err) { aiMsg = '<span class="badline">No pude conectar: revisa la clave' + (String(err.message).includes('Failed to fetch') ? ' (o este proveedor no permite conexiones desde el navegador; prueba Gemini u OpenRouter)' : '') + '.</span>'; } return refreshAI(); }
-      case 'voz-connect': { const k = ($('#voz-key').value || '').trim(); if (k.length < 10) { vozMsg = '<span class="badline">Pega tu clave completa.</span>'; return refreshVoz(); } b.disabled = true; b.textContent = 'Probando la voz…'; try { await Voz.connect(vozSel, k); S().settings.accent = true; A.save(); vozMsg = ''; refreshVoz(); A.speak('¡Hola! Ahora sí me escuchas con mi acento.'); } catch (err) { vozMsg = '<span class="badline">No pude activar la voz' + (err.status === 429 ? ': tu plan llegó al límite de hoy.' : err.status === 400 || err.status === 401 || err.status === 403 ? ': revisa la clave.' : '.') + '</span>'; refreshVoz(); } return; }
+      case 'voz-connect': { const k = ($('#voz-key').value || '').trim(); if (k.length < 10) { vozMsg = '<span class="badline">Pega tu clave completa.</span>'; return refreshVoz(); } b.disabled = true; b.textContent = 'Probando la voz…'; try { await Voz.connect(vozSel, k); S().settings.accent = true; A.save(); vozMsg = ''; refreshVoz(); A.speak('¡Hola! Esta es mi nueva voz.'); } catch (err) { vozMsg = '<span class="badline">No pude activar la voz' + (err.status === 429 ? ': tu plan llegó al límite de hoy.' : err.status === 400 || err.status === 401 || err.status === 403 ? ': revisa la clave.' : '.') + '</span>'; refreshVoz(); } return; }
       case 'voz-off': Voz.set(null); A.toast('Clave de voz quitada.'); return refreshVoz();
       case 'ai-off': MyAI.set(null); aiSel = null; A.toast('IA desconectada de este dispositivo.'); return refreshAI();
       case 'ai-test': { b.disabled = true; try { const r = await MyAI.ask('Saluda en una frase corta a un estudiante de guitarra.', false); A.toast(r ? '✓ ' + r.slice(0, 120) : 'No respondió.', 4500); } catch (err) { A.toast('No respondió: ' + err.message, 4500); } b.disabled = false; return; }
       case 'sp-setup': return spotifySetup();
-      case 'sp-save': { const id = ($('#sp-id').value || '').trim(); if (!/^[a-f0-9]{32}$/i.test(id)) return A.toast('Ese no parece un Client ID (son 32 letras y números).'); try { localStorage.setItem('cuerda.spid', id); } catch (err) { } closeSheet(); return A.spotifyLogin(); }
+      case 'sp-save': { const id = ($('#sp-id').value || '').trim(); if (!/^[a-f0-9]{32}$/i.test(id)) return A.toast('Ese no parece un Client ID (son 32 letras y números).'); A.spSetId(id); closeSheet(); return A.spotifyLogin(); }
       case 'more-songs': S().taste.artSongs = []; return loadArtistSongs();
       case 'go-search': { const q = ($('#sq') && $('#sq').value.trim()) || searchQ.trim(); if (!q) return A.toast('Escribe una canción o un artista.'); const p = q.split(/\s+[-–—]\s+/); return A.playAny(p[0], p[1] || ''); }
       case 'paste-open': return noAI('', '');
@@ -570,7 +570,7 @@
     if (t.id === 'ob-name') { const nb = $('[data-ob=next]'); if (nb) nb.disabled = !t.value.trim(); }
     if (t.id === 'sq') { searchQ = t.value; paintSugg(); clearTimeout(rtimer); if (A.IN_CLAUDE && A.caps.spotify === 'connected' && searchQ.trim().length > 2) rtimer = setTimeout(async () => { remote = await TS.Spotify.search(searchQ.trim()); paintSugg(); }, 450); }
   });
-  document.addEventListener('change', e => { if (e.target.id === 'set-auto') { S().settings.autoNext = e.target.checked; A.save(); } if (e.target.id === 'set-accent') { S().settings.accent = e.target.checked; A.save(); refreshVoz(); } if (e.target.id === 'set-voice') { S().settings.voice = e.target.checked; if (!e.target.checked) A.hush(); A.save(); } if (e.target.id === 'm-file' && e.target.files.length) musicFiles([...e.target.files]); });
+  document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.tvoice !== undefined) { const st = S().settings; st.tvoice = Object.assign({}, st.tvoice, { [e.target.dataset.tvoice]: e.target.value }); A.save(); A.resetVoices(); A.speak(U.TUTORS[e.target.dataset.tvoice].hi + '. Así suena mi voz.', e.target.dataset.tvoice); } if (e.target.id === 'set-auto') { S().settings.autoNext = e.target.checked; A.save(); } if (e.target.id === 'set-accent') { S().settings.accent = e.target.checked; A.save(); refreshVoz(); } if (e.target.id === 'set-voice') { S().settings.voice = e.target.checked; if (!e.target.checked) A.hush(); A.save(); } if (e.target.id === 'm-file' && e.target.files.length) musicFiles([...e.target.files]); });
   document.addEventListener('submit', e => { if (e.target.id === 'askf') { e.preventDefault(); const q = $('#ask').value.trim(); if (q) { $('#ask').value = ''; ask(q); } } });
 
   window.Views = { render, noAI, fab, spotifySetup, _ob: (n) => { OB.step = n; onboarding(); } };

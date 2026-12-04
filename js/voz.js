@@ -1,19 +1,19 @@
-/* Cuerda · voces con acento.
-   Cada tutor tiene una voz propia con el acento de su ciudad. Se generan con la IA de voz que conecte cada persona
+/* Cuerda · voces creadas con IA (opcional).
+   Por defecto los tutores usan las voces del dispositivo. Si la persona quiere, puede crear voces más naturales con la IA que conecte
    (Google Gemini, gratis con límites, u OpenAI), usando su propia clave, que se guarda solo en su dispositivo.
-   Si no hay voz con acento disponible, Cuerda usa las voces instaladas en el dispositivo. */
+   Si algo falla, Cuerda vuelve a las voces del dispositivo. */
 'use strict';
 (function () {
   const KEY = 'cuerda.voz';
-  // Personalidad de cada voz: acento, edad, energía. Las voces "prebuilt" se eligieron por su timbre.
+  // Personalidad de cada voz: edad y energía. Las voces "prebuilt" se eligieron por su timbre.
   const STYLE = {
-    lia: { g: 'Laomedeia', o: 'coral', d: 'una mujer joven de Medellín, Colombia, con acento paisa natural y cantadito, alegre, cálida y sonriente' },
-    vale: { g: 'Vindemiatrix', o: 'shimmer', d: 'una mujer joven de Guadalajara, México, con acento tapatío mexicano natural, dulce y amable' },
-    cami: { g: 'Callirrhoe', o: 'sage', d: 'una mujer de Buenos Aires, Argentina, con acento rioplatense porteño natural (la "ll" y la "y" suenan como "sh"), tranquila y pausada' },
-    mateo: { g: 'Sadachbia', o: 'ash', d: 'un hombre joven de Ciudad de México, con acento chilango natural, enérgico y entusiasta' },
-    santi: { g: 'Algieba', o: 'onyx', d: 'un hombre de Cali, Colombia, con acento caleño natural, voz grave, cálida y relajada' },
-    diego: { g: 'Schedar', o: 'echo', d: 'un hombre de Santiago de Chile, con acento chileno natural, sereno y pausado' },
-    ari: { g: 'Puck', o: 'verse', d: 'una persona joven de Lima, Perú, con acento limeño natural, juvenil, creativa y relajada' }
+    lia: { g: 'Laomedeia', o: 'coral', d: 'una mujer joven latinoamericana, alegre, cálida y sonriente' },
+    vale: { g: 'Vindemiatrix', o: 'shimmer', d: 'una mujer joven latinoamericana, dulce y amable' },
+    cami: { g: 'Callirrhoe', o: 'sage', d: 'una mujer latinoamericana, tranquila y pausada' },
+    mateo: { g: 'Sadachbia', o: 'ash', d: 'un hombre joven latinoamericano, enérgico y entusiasta' },
+    santi: { g: 'Algieba', o: 'onyx', d: 'un hombre latinoamericano de voz grave, cálida y relajada' },
+    diego: { g: 'Schedar', o: 'echo', d: 'un hombre latinoamericano, sereno y pausado' },
+    ari: { g: 'Puck', o: 'verse', d: 'una persona joven latinoamericana, juvenil, creativa y relajada' }
   };
   const RULE = 'Usa un español claro y respetuoso, sin jerga ni groserías. Lee exactamente el texto, sin agregar ni quitar palabras.';
 
@@ -75,7 +75,9 @@
     cput(k, out); return out;
   }
 
-  let cur = null, token = 0;
+  let cur = null, curGain = null, token = 0;
+  // Cambia velocidad y volumen mientras suena
+  function live(rate, vol) { if (cur) { if (rate) cur.playbackRate.value = Math.max(0.7, Math.min(1.5, rate)); if (vol != null && curGain) curGain.gain.value = vol; } }
   function stop() { token++; if (cur) { try { cur.onended = null; cur.stop(); } catch (e) { } cur = null; } }
   // Habla y llama a onProgress(0..1). Resuelve al terminar. Rechaza si no puede (para usar la voz del dispositivo).
   async function speak(text, tid, onStart, onProgress) {
@@ -92,9 +94,9 @@
     else buf = await ctx.decodeAudioData(a.data.slice(0));
     if (my !== token) return;
     return new Promise(res => {
-      const src = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = 1; src.buffer = buf; src.connect(g); g.connect(ctx.destination);
-      cur = src; const t0 = ctx.currentTime + 0.02; src.start(t0); onStart && onStart();
-      let raf; const tick = () => { if (cur !== src) return; onProgress && onProgress(Math.min(1, (ctx.currentTime - t0) / buf.duration)); raf = requestAnimationFrame(tick); }; tick();
+      const src = ctx.createBufferSource(), g = ctx.createGain(); const st = (window.App && App.S.settings) || {}; g.gain.value = st.vol ?? 1; src.playbackRate.value = Math.max(0.7, Math.min(1.5, st.rate || 1)); src.buffer = buf; src.connect(g); g.connect(ctx.destination);
+      cur = src; curGain = g; const t0 = ctx.currentTime + 0.02; src.start(t0); onStart && onStart();
+      let raf, pos = 0, last = ctx.currentTime; const tick = () => { if (cur !== src) return; const nw = ctx.currentTime; pos += (nw - last) * src.playbackRate.value; last = nw; onProgress && onProgress(Math.min(1, Math.max(0, pos - 0.02) / buf.duration)); raf = requestAnimationFrame(tick); }; tick();
       src.onended = () => { cancelAnimationFrame(raf); if (cur === src) cur = null; onProgress && onProgress(1); res(); };
     });
   }
@@ -107,5 +109,5 @@
     await synth('Hola, ¿cómo estás?', 'lia', c); // prueba con la clave nueva
     set(c); return c;
   }
-  window.Voz = { STYLE, get, set, cfg, ready, speak, stop, prefetch, connect, ttsModel, provider: () => (cfg() || {}).provider };
+  window.Voz = { live, STYLE, get, set, cfg, ready, speak, stop, prefetch, connect, ttsModel, provider: () => (cfg() || {}).provider };
 })();

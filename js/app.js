@@ -92,11 +92,12 @@
     if (!window.speechSynthesis) return null;
     const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang) && !ODD.test(v.name));
     if (!vs.length) return null;
-    const key = vs.map(v => v.name).join('|');
+    const tv = S.settings.tvoice || {}, key = vs.map(v => v.name).join('|') + JSON.stringify(tv);
     if (key !== vkey) { vkey = key; vmap = {}; const used = new Set();
+      for (const k in tv) { const f = tv[k] && vs.find(v => v.name === tv[k]); if (f) { vmap[k] = f; used.add(f.name); } }
       const L = v => v.lang.toLowerCase().replace('_', '-');
       // Reparto: cada tutor toma la mejor voz libre de su género (primero su país, luego Latinoamérica, y las más naturales)
-      for (const [k, tt] of Object.entries(U.TUTORS)) {
+      for (const [k, tt] of Object.entries(U.TUTORS)) { if (vmap[k]) continue;
         const score = v => (L(v) === tt.lang.toLowerCase() ? 4 : 0) + (latamRx.test(v.lang) ? 2 : 0) + (/natural|neural|premium|enhanced|mejorad/i.test(v.name) ? 3 : 0) - (ELOQ.test(v.name) ? 2.5 : 0) + (v.localService ? 0.3 : 0);
         const sexOk = v => tt.g === 'n' ? voiceSex(v) !== '?' : voiceSex(v) === tt.g;
         const cands = vs.filter(sexOk).sort((a, b) => score(b) - score(a));
@@ -118,18 +119,19 @@
   if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => { }; }
   // Habla con la voz del tutor. Devuelve una promesa que se cumple al terminar.
   // onProgress(0..1) permite resaltar el texto mientras se escucha.
-  let speakId = 0;
+  let speakId = 0, lastSaid = null;
+  const repeat = () => lastSaid && speak(...lastSaid);
   function speak(html, tid, onProgress) {
     const text = plain(html), id = ++speakId;
     if (!text || !S.settings.voice) return Promise.resolve(false);
-    const tk = U.TUTORS[tid] ? tid : S.settings.tutor, t = U.TUTORS[tk] || tutor();
+    const tk = U.TUTORS[tid] ? tid : S.settings.tutor, t = U.TUTORS[tk] || tutor(); lastSaid = [html, tid, onProgress];
     const done = () => { if (id === speakId) talking(false); return true; };
     const device = () => new Promise(res => {
       if (caps.tts) { talking(true); caps.tts.speak(text.slice(0, 1900), { language: t.lang, voice: t.voice, rate: S.settings.rate * t.rate }).then(() => res(done()), e => { if (e && e.code === 'not_granted') caps.tts = null; res(done()); }); return; }
       if (!window.speechSynthesis) return res(false);
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text), v = pickVoice(t);
-      if (v) u.voice = v; u.lang = v ? v.lang : t.lang; u.rate = S.settings.rate * t.rate; u.pitch = voicePitch(t, v);
+      if (v) u.voice = v; u.lang = v ? v.lang : t.lang; u.rate = S.settings.rate * t.rate; u.pitch = voicePitch(t, v); u.volume = S.settings.vol ?? 1;
       let est = null, t0 = 0;
       u.onstart = () => { talking(true); t0 = performance.now(); const dur = text.length / (14 * u.rate) * 1000; if (onProgress) est = setInterval(() => onProgress(Math.min(0.98, (performance.now() - t0) / dur)), 120); };
       u.onboundary = e => { if (onProgress && e.charIndex != null) { clearInterval(est); est = null; onProgress(Math.min(1, e.charIndex / text.length)); } };
@@ -138,7 +140,7 @@
       // iOS a veces no dispara onend: lo cerramos por tiempo
       setTimeout(() => { if (id === speakId && !speechSynthesis.speaking) { clearInterval(est); res(done()); } }, text.length / (8 * u.rate) * 1000 + 4000);
     });
-    if (!IN_CLAUDE && window.Voz && Voz.ready() && S.settings.accent !== false) {
+    if (!IN_CLAUDE && window.Voz && Voz.ready() && S.settings.accent === true) {
       return Voz.speak(text, tk, () => talking(true), onProgress).then(() => done(), () => id === speakId ? device() : false);
     }
     return device();
@@ -296,7 +298,10 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
   }
 
   /* ---------- Spotify en tu propia publicación (PKCE) ---------- */
-  const spId = () => { try { return CONFIG.spotifyClientId || localStorage.getItem('cuerda.spid') || ''; } catch (e) { return CONFIG.spotifyClientId || ''; } };
+  // El Client ID y la llave de Spotify se guardan en tu cuenta de Cuerda: en otro dispositivo ya queda conectado
+  const spId = () => { let l = ''; try { l = localStorage.getItem('cuerda.spid') || ''; } catch (e) { } return CONFIG.spotifyClientId || (S.spotify && S.spotify.id) || l; };
+  const spSetId = id => { S.spotify = Object.assign({}, S.spotify, { id }); try { localStorage.setItem('cuerda.spid', id); } catch (e) { } Store.save(); };
+  const spLinked = () => !!(S.spotify && S.spotify.refresh && spId());
   const spotifyPKCE = () => !IN_CLAUDE;
   const spRedirect = () => CONFIG.spotifyRedirect || (location.origin + location.pathname);
   const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -312,6 +317,23 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
     history.replaceState(null, '', location.pathname + (sessionStorage.getItem('sp_back') || '#inicio'));
     try {
       const tok = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: spId(), grant_type: 'authorization_code', code, redirect_uri: spRedirect(), code_verifier: v }) }).then(r => r.json());
+      if (tok.refresh_token) { S.spotify = Object.assign({}, S.spotify, { id: spId(), refresh: tok.refresh_token, at: Date.now() }); Store.save(); }
+      await spotifyImport(tok);
+    } catch (e) { toast('Spotify no respondió. Revisa que en tu app de Spotify for Developers la dirección de regreso sea exactamente ' + spRedirect() + ' y que tu correo esté en “User Management”.', 7000); }
+    render();
+  }
+  // Vuelve a traer tu música sin iniciar sesión otra vez (sirve en cualquier dispositivo con tu cuenta)
+  async function spotifyRefresh() {
+    if (!spLinked()) return spotifyLogin();
+    try {
+      const tok = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: spId(), grant_type: 'refresh_token', refresh_token: S.spotify.refresh }) }).then(r => r.json());
+      if (!tok.access_token) { S.spotify = Object.assign({}, S.spotify, { refresh: '' }); Store.save(); toast('Tu Spotify pidió entrar de nuevo. Te llevo un momento…', 2500); return setTimeout(spotifyLogin, 1200); }
+      if (tok.refresh_token) S.spotify.refresh = tok.refresh_token; S.spotify.at = Date.now(); Store.save();
+      await spotifyImport(tok); render(); return true;
+    } catch (e) { toast('No pude hablar con Spotify ahora. Intenta en un rato.', 4000); return false; }
+  }
+  async function spotifyImport(tok) {
+    {
       const get = path => fetch('https://api.spotify.com/v1/' + path, { headers: { Authorization: 'Bearer ' + tok.access_token } }).then(r => r.ok ? r.json() : null).catch(() => null);
       if (!tok.access_token) throw new Error('token');
       const [top, rec, liked, pls] = await Promise.all([get('me/top/tracks?limit=50&time_range=medium_term'), get('me/player/recently-played?limit=50'), get('me/tracks?limit=50'), get('me/playlists?limit=10')]);
@@ -324,12 +346,11 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
       plays.push(...plTracks);
       if (!plays.length) throw new Error('vacío');
       await absorb(plays, 'Spotify');
-    } catch (e) { toast('Spotify no respondió. Revisa que en tu app de Spotify for Developers la dirección de regreso sea exactamente ' + spRedirect() + ' y que tu correo esté en “User Management”.', 7000); }
-    render();
+    }
   }
 
   window.App = { get S() { return S; }, set S(v) { S = v; }, fresh, Store, save: () => Store.save(), say, speak, hush, coach, toast, confetti, addXP, completeLesson, track, ensureMic, songById, allSongs, findSong, playAny, songScore, parseSheet,
-    devVoice: k => pickVoice(U.TUTORS[k]), curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyPKCE, spId, spRedirect, FB, KEY, low,
+    repeat, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
     render: () => render() };
   function render() { window.Views && window.Views.render(); }
   window.addEventListener('DOMContentLoaded', () => { TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });

@@ -1,8 +1,11 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_VERSION = '1.5.0';
+window.CUERDA_VERSION = '1.5.1';
 window.CUERDA_CHANGES = [
+  ['1.5.1', 'Ajustes', [
+    'Voces del dispositivo por defecto, Spotify sincronizado con tu cuenta, portadas, afinador automático con sonidos y controles de voz en las lecciones.'
+  ]],
   ['1.5.0', 'Lecciones animadas, voces con acento y micrófono calibrado', [
     'Cada explicación del curso tiene su animación: partes de la guitarra, cuerdas que puedes tocar, afinación, ritmo, acordes, escalas, capo, cejilla y más.',
     'El texto se ilumina mientras el tutor habla, y al terminar de explicar pasa solo al siguiente paso (puedes pausarlo).',
