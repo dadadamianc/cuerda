@@ -26,7 +26,7 @@
       Store.writing = true; try { await Store.remote.set(JSON.parse(JSON.stringify(S))); } catch (e) { console.warn('nube', e); }
       Store.writing = false; if (Store.pending) { Store.pending = false; Store.flush(); }
     },
-    adopt(d) { const has = x => !!(x && x.profile && x.profile.name); if (d && ((has(d) && !has(S)) || (d.updatedAt > (S.updatedAt || 0) && (has(d) || !has(S))))) { S = norm(d); Store.saveLocal(); return true; } return false; }
+    adopt(d) { const has = x => !!(x && x.profile && x.profile.name); if (d && ((has(d) && !has(S)) || (d.updatedAt > (S.updatedAt || 0) && (has(d) || !has(S))))) { S = norm(d); try { migrateXP(); } catch (e) { } Store.saveLocal(); return true; } return false; }
   };
   async function initClaude() {
     if (!IN_CLAUDE) return;
@@ -200,14 +200,35 @@
   const dayMet = d => { const r = S.prog.days[d]; return !!r && (r.les > 0 || ((S.prog.secs[d] || 0) / 60) >= goalMin()); };
   function streak() { let n = 0; const d = new Date(); if (!dayMet(today(d))) d.setDate(d.getDate() - 1); while (dayMet(today(d))) { n++; d.setDate(d.getDate() - 1); } return n; }
   const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
-  // Puntos por sesión: mientras haces una lección, los puntos se guardan aparte. Al terminarla
-  // reemplazan a los que habías sacado antes en esa misma lección (no se suman cada vez que la repites).
+  // Puntos sin acumular: cada lección, canción o práctica guarda solo su MEJOR resultado.
+  // El total es la suma de esos mejores resultados, así repetir algo no infla los puntos.
+  function recomputeXP() {
+    const L = S.prog.ledger || {}; let tot = 0; const sk = {};
+    Object.values(L).forEach(v => { tot += v.xp || 0; Object.entries(v.skill || {}).forEach(([k, n]) => sk[k] = (sk[k] || 0) + n); });
+    S.prog.xp = Math.round(tot); S.prog.skill = sk;
+  }
+  // Guarda un resultado; solo cuenta si supera el mejor anterior. Devuelve {xp, prev, best}
+  function award(key, xp, skill) {
+    S.prog.ledger = S.prog.ledger || {}; const prev = S.prog.ledger[key] || { xp: 0, skill: {} };
+    const sk = typeof skill === 'object' ? skill : skill ? { [skill]: xp } : {};
+    if (xp > prev.xp) { dayRec().xp += xp - prev.xp; S.prog.ledger[key] = { xp, skill: sk, at: Date.now() }; recomputeXP(); Store.save(); }
+    return { xp, prev: prev.xp, best: Math.max(xp, prev.xp) };
+  }
+  function dropXP(key) { if (S.prog.ledger && S.prog.ledger[key]) { delete S.prog.ledger[key]; recomputeXP(); Store.save(); } }
+  // Paso único: convierte los puntos viejos (que se sumaban al repetir) a mejores resultados
+  function migrateXP() {
+    if (S.prog.xpv2) return; S.prog.ledger = S.prog.ledger || {};
+    Object.keys(S.prog.done || {}).forEach(id => { const l = LES.find(x => x.id === id), v = (S.prog.lxp || {})[id]; S.prog.ledger['L:' + id] = v ? { xp: v.xp, skill: v.skill } : { xp: 50, skill: l && l.skill ? { [l.skill]: 50 } : {} }; });
+    const all = ((window.Course && Course.SONGS) || []).concat(S.mySongs || []), sk = so => (String(so.t || '') + '|' + String(so.a || '')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+    Object.entries(S.prog.best || {}).forEach(([id, pct]) => { const so = all.find(x => x.id === id); if (!so) return; const x = Math.round(10 + pct / 3); S.prog.ledger['S:' + sk(so)] = { xp: x, skill: { repertorio: x } }; });
+    S.prog.xpv2 = 1; recomputeXP(); Store.save();
+  }
   let sess = null;
   function beginSession(id) { sess = { id, xp: 0, skill: {} }; }
   function endSession() { sess = null; }
-  function addXP(n, skill) {
+  function addXP(n, skill, key) {
     if (sess) { sess.xp += n; if (skill) sess.skill[skill] = (sess.skill[skill] || 0) + n; return; }
-    S.prog.xp += n; dayRec().xp += n; if (skill) { S.prog.skill = S.prog.skill || {}; S.prog.skill[skill] = (S.prog.skill[skill] || 0) + n; } Store.save();
+    award(key || 'P:' + (skill || 'general'), n, skill);
   }
   function completeLesson(l, heard) {
     const first = !S.prog.done[l.id], before = dayMet(today());
@@ -215,16 +236,11 @@
     const base = !plays || heard ? 50 : 10;
     const cur = { xp: base + (sess && sess.id === l.id ? sess.xp : 0), skill: Object.assign({}, sess && sess.id === l.id ? sess.skill : {}) };
     if (l.skill) cur.skill[l.skill] = (cur.skill[l.skill] || 0) + base;
-    S.prog.lxp = S.prog.lxp || {};
-    const prev = S.prog.lxp[l.id] || (first ? { xp: 0, skill: {} } : { xp: 50, skill: l.skill ? { [l.skill]: 50 } : {} }), delta = cur.xp - prev.xp;
-    S.prog.xp = Math.max(0, S.prog.xp + delta); if (delta > 0) dayRec().xp += delta;
-    S.prog.skill = S.prog.skill || {};
-    const ks = new Set([...Object.keys(cur.skill), ...Object.keys(prev.skill || {})]);
-    ks.forEach(k => { S.prog.skill[k] = Math.max(0, (S.prog.skill[k] || 0) + (cur.skill[k] || 0) - ((prev.skill || {})[k] || 0)); });
-    S.prog.lxp[l.id] = cur;
-    S.prog.done[l.id] = { d: today(), t: Date.now() }; dayRec().les++; sess = null; Store.save();
-    return { first, xp: cur.xp, prevXp: prev.xp, plays, heard, newGoal: !before && dayMet(today()) };
+    sess = null; S.prog.done[l.id] = { d: today(), t: Date.now() }; dayRec().les++;
+    const r = award('L:' + l.id, cur.xp, cur.skill); Store.save();
+    return { first, xp: cur.xp, prevXp: r.prev, best: r.best, plays, heard, newGoal: !before && dayMet(today()) };
   }
+
   let practicing = 0;
   setInterval(() => { if (practicing > 0 && document.visibilityState === 'visible') { const d = today(); S.prog.secs[d] = (S.prog.secs[d] || 0) + 5; if (S.prog.secs[d] % 60 === 0) Store.save(); } }, 5000);
   const track = on => { practicing = Math.max(0, practicing + (on ? 1 : -1)); if (!on) Store.save(); };
@@ -426,8 +442,8 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
   }
 
   window.App = { get S() { return S; }, set S(v) { S = v; }, fresh, Store, save: () => Store.save(), say, speak, hush, coach, toast, confetti, addXP, completeLesson, track, ensureMic, songById, allSongs, findSong, playAny, songScore, parseSheet,
-    aiSong, songPrompt, songFromJSON, parseJSONLoose: t => { t = String(t || '').replace(/^```(?:json)?/im, '').replace(/```\s*$/m, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; } }, beginSession, endSession, repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
+    award, dropXP, recomputeXP, aiSong, songPrompt, songFromJSON, parseJSONLoose: t => { t = String(t || '').replace(/^```(?:json)?/im, '').replace(/```\s*$/m, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; } }, beginSession, endSession, repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
     render: () => render() };
   function render() { window.Views && window.Views.render(); }
-  window.addEventListener('DOMContentLoaded', () => { fixTutor(); TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });
+  window.addEventListener('DOMContentLoaded', () => { migrateXP(); fixTutor(); TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });
 }

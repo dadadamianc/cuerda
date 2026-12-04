@@ -126,6 +126,17 @@
   const OPEN_SET = new Set(['C', 'D', 'E', 'G', 'A', 'Am', 'Em', 'Dm', 'E7', 'A7', 'D7', 'G7', 'C7', 'B7', 'Am7', 'Em7', 'Dm7',
     'Cmaj7', 'Fmaj7', 'Asus2', 'Asus4', 'Dsus2', 'Dsus4', 'Esus4', 'Cadd9']);
   // Busca el capo que deja formas más fáciles para una lista de acordes reales
+  // Adivina la tonalidad por los acordes (la que mejor los contiene, con más peso al primero y al último)
+  function guessKey(chords) {
+    const list = chords.map(parseChord).filter(Boolean); if (!list.length) return null;
+    let best = null;
+    for (let r = 0; r < 12; r++) for (const minor of [false, true]) {
+      const scale = (minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]).map(x => (r + x) % 12);
+      let sc = 0; list.forEach((c, i) => { const inS = c.pcs.every(p => scale.includes(p)) ? 1 : scale.includes(c.root) ? 0.4 : -0.6; sc += inS * (i === 0 || i === list.length - 1 ? 1.6 : 1); if (c.root === r && (minor ? c.q.startsWith('m') && !c.q.startsWith('maj') : !c.q.startsWith('m') || c.q.startsWith('maj'))) sc += (i === 0 ? 2.5 : i === list.length - 1 ? 1.5 : 1.2); });
+      if (!best || sc > best.sc) best = { sc, root: r, minor };
+    }
+    const n = NOTE_EN[best.root]; return { name: n + (best.minor ? 'm' : ''), es: chordEs(n + (best.minor ? 'm' : '')) };
+  }
   function bestCapo(chords) {
     const uniq = [...new Set(chords)];
     let best = { capo: 0, score: -1, shapes: uniq };
@@ -393,6 +404,6 @@
   const midiName = (m, es = true) => { const r = Math.round(m); return (es ? NOTE_ES : NOTE_EN)[(r % 12 + 12) % 12] + (Math.floor(r / 12) - 1); };
   const tabMidi = (s, f, tuning) => (tuning ? tuning[6 - s] : STRING_MIDI[s]) + f;
 
-  window.Music = { drum, beep, chime, NOTE_EN, NOTE_ES, FLAT_EN, OPEN, STRING_MIDI, TUNINGS, QUAL, QUAL_ES, SHAPES, OPEN_SET, pcOf, parseChord, chordEs,
+  window.Music = { guessKey, drum, beep, chime, NOTE_EN, NOTE_ES, FLAT_EN, OPEN, STRING_MIDI, TUNINGS, QUAL, QUAL_ES, SHAPES, OPEN_SET, pcOf, parseChord, chordEs,
     transpose, shapeFor, shapeMidis, bestCapo, audio, pluck, strum, click, drone, Scheduler, Ear, yin, chordScore, midiName, tabMidi };
 })();

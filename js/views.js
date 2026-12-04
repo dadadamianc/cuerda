@@ -306,6 +306,22 @@
       <p><a href="https://www.cifraclub.com/?q=${q}" target="_blank" rel="noopener">Cifra Club</a> · <a href="https://www.lacuerda.net/busca.php?req=${q}" target="_blank" rel="noopener">LaCuerda.net</a> · <a href="https://www.ultimate-guitar.com/search.php?search_type=title&value=${q}" target="_blank" rel="noopener">Ultimate Guitar</a></p>
       <input class="inp" id="ps-t" value="${esc(t || '')}" placeholder="Canción"><input class="inp" id="ps-a" value="${esc(a || '')}" placeholder="Artista" style="margin-top:8px"><textarea class="inp" id="ps-x" style="margin-top:8px" placeholder="[Verso]&#10;G       D        Em      C"></textarea><button class="btn" data-act="paste-save" style="margin-top:10px">Crear juego</button>`);
   }
+  // Antes de preparar: escucha un pedacito y decide
+  function songCard(t, a) {
+    const have = A.findSong(t, a), full = have && have.full, ai = A.hasAI(), best = have && S().prog.ledger && S().prog.ledger['S:' + Player.songKey(have)];
+    const cov = Covers.cached(t, a);
+    sheet(`<div class="scard"><div class="scover" data-cover-t="${esc(t)}" data-cover-a="${esc(a || '')}" style="${cov ? `background-image:url('${esc(cov)}')` : ''}">${cov ? '' : '♪'}</div>
+      <div><h2>${esc(t)}</h2><p class="mut">${esc(a || '')}</p>${best ? `<span class="badge ready">Tu mejor: ${best.xp} puntos</span>` : ''}</div></div>
+      <div class="origp" id="scp"><span class="small mut">Buscando un pedacito de la canción…</span></div>
+      <div class="sbtns">${full ? `<button class="btn" data-act="sc-play">${U.icon('play')} Tocar la canción completa</button>` : ''}
+        ${have && !full ? `<button class="btn ${ai ? 'soft' : ''}" data-act="sc-play">${U.icon('play')} Tocar la versión corta</button>` : ''}
+        ${!full && ai ? `<button class="btn" data-act="sc-prep">✨ Preparar ${have ? 'completa' : 'esta canción'} con mi IA</button>` : ''}
+        ${!full ? `<button class="btn ${ai ? 'ghost' : 'soft'}" data-act="sc-app">Preparar con mi app de Claude o ChatGPT</button>` : ''}
+        ${!have && !ai ? `<button class="btn ghost" data-act="sc-find">Buscar acordes y pegarlos</button>` : ''}</div>`);
+    songCard.cur = { t, a };
+    Covers.paint(); (async () => { const box = $('#scp'), info = await Covers.info(t, a); if (!box || !document.body.contains(box)) return;
+      box.innerHTML = !info ? '<span class="small mut">No encontré un pedacito para escuchar.</span>' : info.preview ? `<audio controls autoplay src="${info.preview}" style="width:100%"></audio><p class="tiny mut">Fragmento de 30 segundos${info.t ? ' · ' + esc(info.t) + ' — ' + esc(info.a || '') : ''}</p>` : `<iframe height="175" style="width:100%;border:0;border-radius:14px" allow="autoplay *; encrypted-media *" sandbox="allow-forms allow-popups allow-same-origin allow-scripts" src="${info.apple}"></iframe>`; })();
+  }
   // Preparar una canción con la app de Claude o ChatGPT de la persona (sin claves de API)
   function askApp(t, a, base) {
     const pr = A.songPrompt(t, a, base) + '\n\nResponde solo con el JSON dentro de un bloque de código, sin explicación.';
@@ -359,7 +375,7 @@
       const mins = (s.prog.secs[k] || 0) / 60, r = s.prog.days[k], les = Object.values(s.prog.done || {}).filter(v => v && v.d === k).length;
       const v = fut || before ? -1 : A.dayMet(k) ? (mins >= A.goalMin() * 1.5 ? 3 : 2) : (mins > 0 || (r && r.xp) ? 1 : 0);
       if (v > 0) { practiced++; monthMin += mins; }
-      cal.push(`<div class="cd h${v} ${k === A.today() ? 'today' : ''}" style="${d === 1 ? 'grid-column-start:' + (lead + 1) : ''}" title="${v > 0 ? Math.round(mins) + ' min' + (les ? ' · ' + les + ' lección' + (les > 1 ? 'es' : '') : '') : ''}"><b>${d}</b>${v > 0 ? `<small>${Math.round(mins)}′</small>` : ''}${les ? '<i class="ld"></i>' : ''}</div>`);
+      cal.push(`<div class="cd h${v} ${k === A.today() ? 'today' : ''}" style="${d === 1 ? 'grid-column-start:' + (lead + 1) : ''}" title="${v > 0 ? Math.round(mins) + ' min' + (les ? ' · ' + les + ' lección' + (les > 1 ? 'es' : '') : '') : ''}"><b>${d}</b><i class="ld ${les ? 'on' : ''}"></i></div>`);
     }
     const mName = mDate.toLocaleDateString('es', { month: 'long', year: 'numeric' });
     const sk = s.prog.skill || {}, names = { acordes: 'Acordes', ritmo: 'Ritmo', teoria: 'Teoría', tecnica: 'Técnica', oido: 'Oído', repertorio: 'Repertorio', creatividad: 'Creatividad' };
@@ -369,7 +385,7 @@
       <section class="card calcard" style="margin-top:16px"><div class="neckhead"><div><h2>Tu práctica día a día</h2><span class="small mut">Desde que empezaste${keys[0] ? ' (' + first.toLocaleDateString('es', { day: 'numeric', month: 'long' }) + ')' : ''}. ${practiced} ${practiced === 1 ? 'día' : 'días'} con práctica este mes · ${Math.round(monthMin)} min.</span></div><div class="legend">Menos ${[0, 1, 2, 3].map(v => `<i class="h${v}"></i>`).join('')} Más</div></div>
         <div class="calnav"><button class="x" data-cal="-1" ${calOff <= minOff ? 'disabled' : ''} aria-label="Mes anterior">‹</button><b>${mName.charAt(0).toUpperCase() + mName.slice(1)}</b><button class="x" data-cal="1" ${calOff >= 0 ? 'disabled' : ''} aria-label="Mes siguiente">›</button></div>
         <div class="calg">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span class="cw">${x}</span>`).join('')}${cal.join('')}</div>
-        <p class="tiny mut" style="text-align:center;margin-top:8px">El número pequeño son los minutos de ese día · el punto marca un día del curso completado.</p></section>
+        <div class="calkey"><span><i class="cd-s h1"></i>Practicaste</span><span><i class="cd-s h2"></i>Cumpliste tu meta</span><span><i class="cd-s h3"></i>¡Tocaste de más!</span><span><i class="cd-dot"></i>Completaste un día del curso</span></div></section>
       <div class="grid two" style="margin-top:16px">
         <section class="card skills"><h2>Habilidades</h2>${Object.entries(names).map(([k, n]) => `<div class="r"><span>${n}</span><div class="bar"><i style="width:${(sk[k] || 0) / mx * 100}%"></i></div><span>${sk[k] || 0}</span></div>`).join('')}</section>
         <section class="card"><h2>Récords</h2>${Object.keys(s.prog.changes).length ? Object.entries(s.prog.changes).map(([k, v]) => `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>Cambios ${esc(k.replace('-', ' ↔ '))}</span><b>${v} / min</b></div>`).join('') : '<p class="mut">Tus récords de cambios de acordes aparecerán aquí.</p>'}
@@ -580,7 +596,7 @@
     if (ds.genre) { const T = S().taste, g = ds.genre; T.genres = T.genres.includes(g) ? T.genres.filter(x => x !== g) : T.genres.concat(g); T.recs = null; A.save(); refresh(); return; }
     if (ds.artist) { const T = S().taste, a = ds.artist.trim(); if (!a) return; const has = T.artists.some(x => A.low(x) === A.low(a)); T.artists = has ? T.artists.filter(x => A.low(x) !== A.low(a)) : T.artists.concat(a); tasteQ = ''; T.recs = null; A.save(); refresh(); if (!has) { clearTimeout(window._ast); window._ast = setTimeout(loadArtistSongs, 1200); } return; }
     if (ds.wishT !== undefined) { const T = S().taste, t = ds.wishT, has = T.wish.some(w => A.low(w.t) === A.low(t)); T.wish = has ? T.wish.filter(w => A.low(w.t) !== A.low(t)) : T.wish.concat({ t, a: ds.wishA }); A.save(); b.setAttribute('aria-pressed', !has); return; }
-    if (ds.playT !== undefined) { e.preventDefault(); A.hush(); A.playAny(ds.playT, ds.playA); return; }
+    if (ds.playT !== undefined) { e.preventDefault(); A.hush(); songCard(ds.playT, ds.playA); return; }
     if (ds.scroll) { const r = b.closest('.shelf').querySelector('.srow'); r.scrollBy({ left: +ds.scroll * r.clientWidth * 0.85, behavior: 'smooth' }); return; }
     if (ds.genreBrowse) { const g = ds.genreBrowse; $('#gb').innerHTML = `<div class="srow wrap">${C.SONGS.filter(s => s.g.includes(g)).map(s => tile(s.t, s.a)).join('')}</div>`; return; }
     if (ds.open) { const l = LES.find(x => x.id === ds.open); if (A.lessonState(l) === 'lock') return A.toast('Se abre al completar la lección ' + LES[A.curIndex()].n + '.'); A.hush(); window.Player.lesson(l); return; }
@@ -601,6 +617,10 @@
         return refreshAI(); }
       case 'voz-connect': { const k = ($('#voz-key').value || '').trim(); if (k.length < 10) { vozMsg = '<span class="badline">Pega tu clave completa.</span>'; return refreshVoz(); } b.disabled = true; b.textContent = 'Probando la voz…'; try { await Voz.connect(vozSel, k); A.save(); vozMsg = ''; viewProfile('tutor'); A.speak('¡Hola! Esta es mi nueva voz.'); } catch (err) { vozMsg = '<span class="badline">No pude activar la voz' + (err.status === 429 ? ': tu plan llegó al límite de hoy.' : err.status === 400 || err.status === 401 || err.status === 403 ? ': revisa la clave.' : '.') + '</span>'; refreshVoz(); } return; }
       case 'ask-open': return askApp(b.dataset.t, b.dataset.a);
+      case 'sc-play': { const c = songCard.cur; closeSheet(); return A.playAny(c.t, c.a, true); }
+      case 'sc-prep': { const c = songCard.cur; closeSheet(); return A.playAny(c.t, c.a); }
+      case 'sc-app': { const c = songCard.cur; closeSheet(); return askApp(c.t, c.a, A.findSong(c.t, c.a)); }
+      case 'sc-find': { const c = songCard.cur; closeSheet(); return noAI(c.t, c.a); }
       case 'ask-copy': { try { await navigator.clipboard.writeText(askApp.cur.pr); A.toast('Petición copiada. Pégala en tu app de IA.'); } catch (err) { A.toast('No pude copiar; usa el botón “Abrir en Claude”.'); } return; }
       case 'ask-go': { const j = A.parseJSONLoose($('#ask-x').value), c = askApp.cur || {}; const s2 = A.songFromJSON(j, c.t, c.a);
         if (!s2) return A.toast('No encontré una canción en lo que pegaste. Copia todo el bloque de código que respondió la IA.', 5000);
@@ -613,7 +633,7 @@
       case 'sp-setup': return spotifySetup();
       case 'sp-save': { const id = ($('#sp-id').value || '').trim(); if (!/^[a-f0-9]{32}$/i.test(id)) return A.toast('Ese no parece un Client ID (son 32 letras y números).'); A.spSetId(id); closeSheet(); return A.spotifyLogin(); }
       case 'more-songs': S().taste.artSongs = []; return loadArtistSongs();
-      case 'go-search': { const q = ($('#sq') && $('#sq').value.trim()) || searchQ.trim(); if (!q) return A.toast('Escribe una canción o un artista.'); const p = q.split(/\s+[-–—]\s+/); return A.playAny(p[0], p[1] || ''); }
+      case 'go-search': { const q = ($('#sq') && $('#sq').value.trim()) || searchQ.trim(); if (!q) return A.toast('Escribe una canción o un artista.'); const p = q.split(/\s+[-–—]\s+/); return songCard(p[0], p[1] || ''); }
       case 'paste-open': return noAI('', '');
       case 'paste-save': { const sec = A.parseSheet($('#ps-x').value); if (!sec.length) return A.toast('No encontré acordes. Pega las líneas que tienen los acordes (G, Am, D…).'); const s = { id: 'u' + Date.now(), mine: true, t: $('#ps-t').value.trim() || 'Mi canción', a: $('#ps-a').value.trim(), g: ['Mis canciones'], lvl: 2, bpm: 80, bpb: 4, strum: 'D.DU.UDU', key: '', sec }; S().mySongs.push(s); A.save(); closeSheet(); window.Player.song(s); return; }
       case 'sheet-x': return closeSheet();

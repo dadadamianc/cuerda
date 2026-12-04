@@ -711,3 +711,29 @@ body:has(.player) #fab,body:has(.player) #fabtip{display:none}
 .lyrc textarea{font-family:ui-monospace,Menlo,monospace;font-size:14px;margin:8px 0}
 .lysteps{padding-left:20px;display:grid;gap:6px;margin:8px 0}
 .lysteps a{font-weight:800}
+/* Calendario v2: limpio y centrado */
+.calg{gap:10px;max-width:560px}
+.cd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:50%;aspect-ratio:1;width:100%;max-width:62px;margin:0 auto}
+.cd b{font:600 17px/1 Fredoka;display:block;text-align:center}
+.cd small{display:none}
+.cd .ld{position:static;width:6px;height:6px;border-radius:50%;background:transparent;display:block}
+.cd .ld.on{background:currentColor;opacity:.9}
+.cd.h0 .ld.on,.cd.h1 .ld.on{background:var(--pri)}
+.cd.h-1{opacity:.35}
+.cd.h0{background:transparent;border:1.5px solid var(--line)}
+.cd.h1{background:color-mix(in srgb,var(--pri) 22%,var(--surf));color:var(--ink)}
+.cd.h2{background:linear-gradient(145deg,color-mix(in srgb,var(--pri) 75%,var(--surf)),var(--pri));color:#fff}
+.cd.h3{background:linear-gradient(145deg,var(--pri),color-mix(in oklch,var(--pri),var(--acc) 50%));color:#fff;box-shadow:0 8px 16px -10px var(--pri)}
+.cd.today{box-shadow:0 0 0 3px var(--surf),0 0 0 5px var(--sec)}
+.cw{padding-bottom:2px}
+.calkey{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;margin-top:14px;font-size:13px;font-weight:700;color:var(--mut)}
+.calkey span{display:flex;align-items:center;gap:6px}
+.cd-s{width:14px;height:14px;border-radius:50%;display:inline-block}.cd-s.h1{background:color-mix(in srgb,var(--pri) 22%,var(--surf))}.cd-s.h2{background:color-mix(in srgb,var(--pri) 75%,var(--surf))}.cd-s.h3{background:var(--pri)}
+.cd-dot{width:6px;height:6px;border-radius:50%;background:var(--pri);display:inline-block}
+@media(max-width:520px){.calg{gap:6px}.cd b{font-size:15px}}
+/* Tarjeta de canción */
+.scard{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center;margin-bottom:12px}
+.scover{width:120px;height:120px;border-radius:22px;background:var(--bar) center/cover;display:grid;place-items:center;font-size:44px;color:#fff;box-shadow:0 16px 30px -18px rgba(0,0,0,.5)}
+.scard h2{margin:0}.scard p{margin:4px 0 8px}
+.sbtns{display:grid;gap:8px;margin-top:14px}
+.keybox{margin:8px 0 4px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--sec) 10%,var(--surf));display:grid;gap:4px}

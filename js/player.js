@@ -45,7 +45,7 @@
     el.innerHTML = `<div class="listen">${micBar()}<div class="verdict" id="cv">Rasguea el acorde ${esc(name)}</div>
       <div class="row"><button class="btn ghost sm" id="cmode">Cuerda por cuerda</button><button class="btn ghost sm" id="cok">Seguir sin puntos</button></div><div id="cstr" class="small mut"></div></div>`;
     const v = $('#cv', el), str = $('#cstr', el);
-    const win = (msg, heard = true) => { if (done) return; done = true; v.textContent = msg || A.cheerWord(); v.classList.add('ok'); if (heard) { A.say(v.textContent, 'cheer'); A.addXP(5, 'acordes'); if (L) L.heard = true; } else v.classList.remove('ok'); onOk && onOk(heard); };
+    const win = (msg, heard = true) => { if (done) return; done = true; v.textContent = msg || A.cheerWord(); v.classList.add('ok'); if (heard) { A.say(v.textContent, 'cheer'); A.addXP(5, 'acordes', 'T:acorde:' + name); if (L) L.heard = true; } else v.classList.remove('ok'); onOk && onOk(heard); };
     const paintStr = () => { str.innerHTML = mode === 'str' ? 'Toca la cuerda <b>' + ms[k][1] + 'ª</b> (' + M.midiName(ms[k][0]) + ') · ' + ms.map((m, i) => `<span style="color:${i < k ? 'var(--ok)' : i === k ? 'var(--pri)' : 'var(--mut)'};font-weight:800">${m[1]}</span>`).join(' ') : ''; };
     $('#cmode', el).onclick = () => { mode = mode === 'full' ? 'str' : 'full'; k = 0; done = false; v.classList.remove('ok'); $('#cmode', el).textContent = mode === 'full' ? 'Cuerda por cuerda' : 'Acorde completo'; v.textContent = mode === 'full' ? 'Rasguea el acorde ' + name : 'Cuerda por cuerda, despacio'; paintStr(); };
     $('#cok', el).onclick = () => win('Puedes seguir. Los puntos llegan cuando te escucho tocar.', false);
@@ -73,6 +73,8 @@
     box.innerHTML = info.apple ? `<iframe allow="autoplay *; encrypted-media *; clipboard-write" height="175" style="width:100%;max-width:660px;overflow:hidden;border-radius:14px;border:0" sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-top-navigation-by-user-activation" src="${info.apple}" loading="lazy"></iframe>` :
       info.preview ? `<div class="row">${info.art ? `<img src="${info.art}" alt="" width="64" height="64" style="border-radius:12px">` : ''}<div><b>${esc(info.t || so.t)}</b><br><span class="small mut">${esc(info.a || so.a)} · fragmento de 30 s</span></div></div><audio controls preload="none" src="${info.preview}" style="width:100%;margin-top:8px"></audio>` : '<span class="small mut">Ábrela en Spotify o YouTube.</span>';
   }
+  const songKey = so => (String(so.t || '') + '|' + String(so.a || '')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  P.songKey = songKey;
   /* ---------- Prueba guiada de un acorde: cuerda por cuerda y luego completo, dos veces ---------- */
   const FING = ['', 'índice', 'medio', 'anular', 'meñique'];
   function guidedChord(el, name, onOk, capo = 0) {
@@ -99,7 +101,7 @@
       M.chime(false);
       if (round === 1) { round = 2; phase = 'str'; k = 0; v.textContent = '¡Muy bien! Otra vez para confirmar.'; A.say('¡Muy bien! Hazlo otra vez para confirmar.', 'cheer'); paint(); return; }
       done = true; phase = 'done'; paint(); v.innerHTML = '✓ ¡Lo estás haciendo perfectamente bien!'; v.classList.add('ok'); el.querySelector('.gch').classList.add('win');
-      setTimeout(() => M.chime(true), 350); A.addXP(10, 'acordes'); if (L) L.heard = true; A.say('¡Perfecto! Tu ' + M.chordEs(name) + ' suena limpio.', 'cheer'); onOk && onOk(true);
+      setTimeout(() => M.chime(true), 350); A.addXP(10, 'acordes', 'T:acorde2:' + name); if (L) L.heard = true; A.say('¡Perfecto! Tu ' + M.chordEs(name) + ' suena limpio.', 'cheer'); onOk && onOk(true);
     };
     $('#ghear', el).onclick = () => phase === 'str' ? M.pluck(strs[k].midi, 0, 0.5, 1.8) : M.strum(name);
     $('#gskip', el).onclick = () => phase === 'str' && nextStr();
@@ -256,7 +258,7 @@
       return { play: () => playMidis([r + 12, r + 12 + ivs[k][0]], 0.7), opts: ivs.map(x => x[1]), a: k, q: '¿Qué intervalo escuchas?' };
     };
     const show = () => {
-      if (q >= n) { el.innerHTML = `<div class="card" style="text-align:center"><div class="bignum">${ok}/${n}</div><p>${ok / n >= 0.8 ? '¡Tienes un oído increíble!' : ok / n >= 0.5 ? '¡Muy bien! El oído se entrena como un músculo.' : 'Cada intento entrena tu oído. ¡Vuelve a jugar mañana!'}</p></div>`; A.S.prog.ear.ok += ok; A.S.prog.ear.n += n; A.addXP(ok * 3, 'oido'); onDone && onDone(); return; }
+      if (q >= n) { el.innerHTML = `<div class="card" style="text-align:center"><div class="bignum">${ok}/${n}</div><p>${ok / n >= 0.8 ? '¡Tienes un oído increíble!' : ok / n >= 0.5 ? '¡Muy bien! El oído se entrena como un músculo.' : 'Cada intento entrena tu oído. ¡Vuelve a jugar mañana!'}</p></div>`; A.S.prog.ear.ok += ok; A.S.prog.ear.n += n; A.addXP(ok * 3, 'oido', 'T:oido:' + (typeof mode !== 'undefined' ? mode : 'juego')); onDone && onDone(); return; }
       cur = gen();
       el.innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><b>${q + 1} de ${n}</b><button class="btn soft sm" id="eplay">${U.icon('speaker')} Escuchar otra vez</button></div><h3 style="margin:12px 0">${cur.q}</h3><div class="opts">${cur.opts.map((o, i) => `<button class="opt" data-o="${i}">${o}</button>`).join('')}</div><p id="ew" class="mut small"></p></div>`;
       $('#eplay', el).onclick = cur.play; setTimeout(cur.play, 250);
@@ -580,12 +582,12 @@
     const ci = A.curIndex(), nextOpen = next && (window.App.lessonState(next) !== 'lock');
     let msg = A.pick(C.PHRASES.lesson); if (r.plays && !r.heard) msg += ' Esta vez no te escuché tocar, así que sumaste solo los puntos de teoría. Con el micrófono activo ganas los completos.';
     if (r.newGoal) msg += ' ' + A.pick(C.PHRASES.goal) + ' ' + C.PHRASES.streak(A.streak());
-    if (!r.first && r.prevXp) msg += r.xp > r.prevXp ? ` Mejoraste: antes tenías ${r.prevXp} puntos en este día.` : r.xp < r.prevXp ? ` Esta vez sacaste menos que antes (${r.prevXp}); cuenta el puntaje de hoy.` : '';
+    if (!r.first && r.prevXp) msg += r.xp > r.prevXp ? ` ¡Nuevo récord en este día! Antes tenías ${r.prevXp} puntos.` : ` Tu mejor resultado en este día sigue siendo ${r.prevXp} puntos; solo cuenta el mejor.`;
     if (next && next.lvl !== L.lvl) msg = `¡Completaste el Nivel ${L.lvl}! Te espera “${C.LEVELS[next.lvl - 1].name}”.`;
     const el = $('#pc') || $('#player');
     el.innerHTML = `<div class="ptop"><button class="x" data-x aria-label="Cerrar">×</button><div class="bar"><i style="width:100%"></i></div></div>
       <div class="pbody done-screen">${U.tutorSVG(A.S.settings.tutor, 'cheer', 'tutor big')}<h1>¡Día ${L.n} completado!</h1><p class="mut" style="max-width:520px">${msg}</p>
-      <div class="stats" style="width:min(420px,100%)"><div class="stat"><b>${r.xp}</b><span>puntos de esta sesión</span></div><div class="stat"><b>${A.streak()}</b><span>racha</span></div><div class="stat"><b>${A.minsToday()}</b><span>min hoy</span></div></div>
+      <div class="stats" style="width:min(420px,100%)"><div class="stat"><b>${r.best}</b><span>tu mejor puntaje aquí</span></div><div class="stat"><b>${A.streak()}</b><span>racha</span></div><div class="stat"><b>${A.minsToday()}</b><span>min hoy</span></div></div>
       <div class="row" style="justify-content:center">${nextOpen ? `<button class="btn" id="nx">${U.icon('play')} Seguir aprendiendo: día ${next.n}</button>` : ''}<button class="btn ghost" id="home">Terminar por hoy</button></div></div>`;
     A.confetti(); A.speak(msg);
     $('[data-x]', el).onclick = close; $('#home', el).onclick = close;
@@ -610,7 +612,8 @@
         ${so.tip ? `<div class="note">${esc(so.tip)}</div>` : ''}${so.ai ? '<p class="tiny mut">Arreglo preparado por tu tutor IA para tu nivel; compáralo con la grabación.</p>' : ''}
         ${!so.riff ? `<div class="card"><div class="row" style="justify-content:space-between"><b>${so.full ? 'Canción completa' : 'Versión corta para practicar'}</b><span class="small mut">${so.full && so.dur ? 'Dura ' + esc(so.dur) + ' · ' : ''}${A.plural(so.sec.length, 'parte', 'partes')}</span></div><div class="sform">${so.sec.map(x => `<span title="${esc(x[3] || '')}">${esc(x[0])}</span>`).join('')}</div>${!so.full && (A.hasAI() || A.caps.sample) ? '<button class="btn soft sm" id="gfull" style="margin-top:10px">✨ Preparar la canción completa</button>' : ''}</div>` : ''}
         ${so.riff ? `<div class="card tabview">${U.tabStaffSVG(so.riff.map(r => [r[0], r[1]]))}</div>` : `
-        <div class="card"><b>Acordes reales:</b> ${uniq.map(esc).join(' · ')} ${so.key ? `<span class="mut small">(tonalidad ${esc(so.key)})</span>` : ''}
+        <div class="card"><b>Acordes reales:</b> ${uniq.map(esc).join(' · ')}
+          ${(() => { const k = M.guessKey(real); if (!k) return ''; const hard = uniq.filter(c => !M.shapeFor(c) || !['C', 'G', 'D', 'A', 'E', 'Am', 'Em', 'Dm', 'E7', 'A7', 'D7', 'G7', 'B7', 'C7'].includes(c)).length; return `<div class="keybox"><span>🎼 Suena en <b>${esc(k.es)}</b>${so.key && so.key !== k.name ? ` <span class="mut small">(la IA dijo ${esc(so.key)})</span>` : ''}.</span> <span class="small mut">${rec.capo ? `Con capo en el traste ${rec.capo} tocas formas fáciles (${rec.shapes.map(esc).join(', ')}) y suena igual que la original.${hard ? ' Sin capo tendrías ' + hard + ' acorde' + (hard > 1 ? 's' : '') + ' con cejilla.' : ''}` : 'Ya se toca con formas abiertas, sin capo.'}</span></div>`; })()}
           <label class="lab">Capo ${rec.capo ? `<span class="mut small">· recomendado: traste ${rec.capo}</span>` : ''}</label>
           <div class="capos">${Array.from({ length: 8 }, (_, c) => `<button data-capo="${c}" aria-pressed="${c === capo}">${c || 'Sin'}</button>`).join('')}</div>
           <label class="lab">Formas que vas a tocar</label><div class="chords">${shapes.map(s => `<div class="chordcard">${U.chordSVG(s, { noTitle: true })}<div>${esc(s)}</div></div>`).join('')}</div></div>`}
@@ -623,11 +626,12 @@
         ${!so.riff ? `<div class="card lyrc"><b>Letra con acordes ${so.sec.some(x => x[4]) ? '<span class="okline small">✓ agregada</span>' : ''}</b><p class="small mut">${so.sec.some(x => x[4]) ? 'Mientras tocas verás la letra con cada acorde encima de la palabra justa.' : 'Pega aquí la letra con acordes de esta canción (por ejemplo, copiada de tu página de acordes favorita). Mientras tocas, verás cada acorde encima de la palabra justa.'}</p>
           <ol class="small lysteps"><li>Ábrela en una página de acordes: <a href="https://www.cifraclub.com/?q=${q}" target="_blank" rel="noopener">Cifra Club ↗</a> · <a href="https://www.ultimate-guitar.com/search.php?search_type=title&value=${q}" target="_blank" rel="noopener">Ultimate Guitar ↗</a></li>
             <li>Mantén presionado el primer acorde y arrastra hasta el final de la canción para seleccionarla. Toca “Copiar”.</li>
-            <li>Pégala aquí abajo y dime en qué traste estaba el capo en esa página (si decía “capo 4” o “cejilla 4”, elige 4). Yo convierto los acordes solo.</li></ol>
+            <li>Pégala aquí abajo. Si la página dice “capo 4” o “cejilla 4”, elige 4; si no dice nada, déjalo en “Sin”. Yo detecto la tonalidad y te pongo el capo más fácil.</li></ol>
           <textarea class="inp" id="lyx" rows="5" placeholder="[Verso]\nG        D\nTexto de la letra aquí…"></textarea>
           <label class="lab">Capo en la página que copiaste</label><div class="capos" id="lycapo">${Array.from({ length: 8 }, (_, c) => `<button data-lyc="${c}" aria-pressed="${c === 0}">${c || 'Sin'}</button>`).join('')}</div>
           <div class="row"><button class="btn soft sm" id="lyok">Usar esta letra</button></div></div>` : ''}
         ${!so.riff && !so.full ? `<div class="card"><b>¿Quieres la canción completa?</b><p class="small mut">Pídesela a tu app de Claude o ChatGPT (sin claves) y pega aquí su respuesta.</p><button class="btn soft sm" id="gask">✨ Preparar con mi app de IA</button></div>` : ''}
+        ${so.mine ? `<div class="row" style="justify-content:flex-end"><button class="btn ghost sm" id="gdel">Quitar de Mis canciones</button></div>` : ''}
         <div class="card orig"><b>Escucha la original</b><p class="small mut">Óyela antes de tocar para aprender el ritmo y dónde cambia cada acorde.</p><div id="origp" class="origp"><span class="small mut">Buscando la canción…</span></div>
           <div class="row"><a class="btn soft sm" href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener">Spotify ↗</a><a class="btn soft sm" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">YouTube ↗</a><a class="btn soft sm" href="https://www.musixmatch.com/search?query=${q}" target="_blank" rel="noopener">Ver la letra ↗</a></div>
           </div>
@@ -640,6 +644,7 @@
       $('#uphones', g).onchange = e => { phones = e.target.checked; A.S.settings.phones = phones; A.save(); bkNote(); }; bkNote();
       $('#umet', g).onchange = e => metro = e.target.checked;
       origPlayer($('#origp', g), so);
+      if ($('#gdel', g)) $('#gdel', g).onclick = () => { if (!confirm('¿Quitar “' + so.t + '” de Mis canciones? Sus puntos también se quitan.')) return; A.S.mySongs = (A.S.mySongs || []).filter(x => x.id !== so.id); A.dropXP('S:' + songKey(so)); A.save(); A.toast('Canción quitada.'); quit(); };
       if ($('#gask', g)) $('#gask', g).onclick = () => { quit(); window.Views.askApp(so.t, so.a, so); };
       let lyCapo = 0; const setLyC = c => { lyCapo = c; $$('[data-lyc]', g).forEach(b => b.setAttribute('aria-pressed', +b.dataset.lyc === c)); };
       $$('[data-lyc]', g).forEach(b => b.onclick = () => setLyC(+b.dataset.lyc));
@@ -747,8 +752,10 @@
         ev.forEach(judge); const pct = scorePct(), stars = pct >= 85 ? 3 : pct >= 65 ? 2 : pct >= 40 ? 1 : 0;
         const heard = ev.reduce((x, e) => x + e.fr, 0) > 8, played = ev.filter(e => e.done).length / ev.length;
         if (useMic && heard && !early) { A.S.prog.best[so.id] = Math.max(A.S.prog.best[so.id] || 0, pct); }
-        const xp = useMic && heard ? Math.round((10 + pct / 3) * played) : 0; if (xp) A.addXP(xp, 'repertorio');
-        const msg = !useMic ? 'Escuchaste la canción completa. Para sumar puntos tengo que escucharte tocarla con el micrófono.' : !heard ? 'No te escuché tocar, así que esta vez no sumaste puntos. Revisa que el micrófono esté cerca de la guitarra.' : (xp ? `+${xp} puntos. ` : '') + (pct >= 85 ? '¡Increíble! Tocaste como un profesional.' : pct >= 65 ? '¡Muy bien! Unas vueltas más y la dominas.' : pct >= 40 ? '¡Buen trabajo! Prueba al 70% de velocidad para limpiar los cambios.' : 'Cada intento cuenta. Baja la velocidad y practica los cambios difíciles en la lección de acordes.');
+        const xp = useMic && heard ? Math.round((10 + pct / 3) * played) : 0;
+        // Solo cuenta tu mejor resultado en esta canción (repetirla no suma de más)
+        const aw = xp ? A.award('S:' + songKey(so), xp, 'repertorio') : null;
+        const msg = !useMic ? 'Escuchaste la canción completa. Para sumar puntos tengo que escucharte tocarla con el micrófono.' : !heard ? 'No te escuché tocar, así que esta vez no sumaste puntos. Revisa que el micrófono esté cerca de la guitarra.' : (xp ? (aw && aw.prev ? (xp > aw.prev ? `¡Nuevo récord! ${xp} puntos (antes ${aw.prev}). ` : `${xp} puntos esta vez; tu mejor sigue siendo ${aw.prev} y solo cuenta el mejor. `) : `${xp} puntos. `) : '') + (pct >= 85 ? '¡Increíble! Tocaste como un profesional.' : pct >= 65 ? '¡Muy bien! Unas vueltas más y la dominas.' : pct >= 40 ? '¡Buen trabajo! Prueba al 70% de velocidad para limpiar los cambios.' : 'Cada intento cuenta. Baja la velocidad y practica los cambios difíciles en la lección de acordes.');
         g.innerHTML = `<div class="gtop"><button class="x" data-q aria-label="Cerrar">×</button><h3>${esc(so.t)}</h3></div><div class="done-screen pbody">${U.tutorSVG(A.S.settings.tutor, stars >= 2 || !useMic ? 'cheer' : 'happy', 'tutor big')}
           ${useMic && heard ? `<div class="bignum">${pct}%</div><div class="disp" style="font-size:34px;color:var(--pri)">${'★'.repeat(stars)}<span style="color:var(--line)">${'★'.repeat(3 - stars)}</span></div>` : ''}<p style="max-width:520px">${msg}</p>
           <div class="row" style="justify-content:center"><button class="btn" id="again">Otra vez</button>${speed > 50 ? '<button class="btn soft" id="slow">Más lento</button>' : ''}<button class="btn ghost" id="fin">Terminar</button></div></div>`;
