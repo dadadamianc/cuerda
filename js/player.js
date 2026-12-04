@@ -621,7 +621,13 @@
           <label class="switch">Estoy usando audífonos<input type="checkbox" id="uphones" ${phones ? 'checked' : ''}></label>
           <label class="switch">Metrónomo<input type="checkbox" id="umet" ${metro ? 'checked' : ''}></label></div>
         ${!so.riff ? `<div class="card lyrc"><b>Letra con acordes ${so.sec.some(x => x[4]) ? '<span class="okline small">✓ agregada</span>' : ''}</b><p class="small mut">${so.sec.some(x => x[4]) ? 'Mientras tocas verás la letra con cada acorde encima de la palabra justa.' : 'Pega aquí la letra con acordes de esta canción (por ejemplo, copiada de tu página de acordes favorita). Mientras tocas, verás cada acorde encima de la palabra justa.'}</p>
-          <textarea class="inp" id="lyx" rows="5" placeholder="[Verso]\nG        D\nTexto de la letra aquí…"></textarea><div class="row"><button class="btn soft sm" id="lyok">Usar esta letra</button><a class="btn ghost sm" href="https://www.google.com/search?q=${q}+acordes+letra" target="_blank" rel="noopener">Buscar letra con acordes ↗</a></div></div>` : ''}
+          <ol class="small lysteps"><li>Ábrela en una página de acordes: <a href="https://www.cifraclub.com/?q=${q}" target="_blank" rel="noopener">Cifra Club ↗</a> · <a href="https://www.ultimate-guitar.com/search.php?search_type=title&value=${q}" target="_blank" rel="noopener">Ultimate Guitar ↗</a></li>
+            <li>Mantén presionado el primer acorde y arrastra hasta el final de la canción para seleccionarla. Toca “Copiar”.</li>
+            <li>Pégala aquí abajo y dime en qué traste estaba el capo en esa página (si decía “capo 4” o “cejilla 4”, elige 4). Yo convierto los acordes solo.</li></ol>
+          <textarea class="inp" id="lyx" rows="5" placeholder="[Verso]\nG        D\nTexto de la letra aquí…"></textarea>
+          <label class="lab">Capo en la página que copiaste</label><div class="capos" id="lycapo">${Array.from({ length: 8 }, (_, c) => `<button data-lyc="${c}" aria-pressed="${c === 0}">${c || 'Sin'}</button>`).join('')}</div>
+          <div class="row"><button class="btn soft sm" id="lyok">Usar esta letra</button></div></div>` : ''}
+        ${!so.riff && !so.full ? `<div class="card"><b>¿Quieres la canción completa?</b><p class="small mut">Pídesela a tu app de Claude o ChatGPT (sin claves) y pega aquí su respuesta.</p><button class="btn soft sm" id="gask">✨ Preparar con mi app de IA</button></div>` : ''}
         <div class="card orig"><b>Escucha la original</b><p class="small mut">Óyela antes de tocar para aprender el ritmo y dónde cambia cada acorde.</p><div id="origp" class="origp"><span class="small mut">Buscando la canción…</span></div>
           <div class="row"><a class="btn soft sm" href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener">Spotify ↗</a><a class="btn soft sm" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">YouTube ↗</a><a class="btn soft sm" href="https://www.musixmatch.com/search?query=${q}" target="_blank" rel="noopener">Ver la letra ↗</a></div>
           </div>
@@ -634,9 +640,16 @@
       $('#uphones', g).onchange = e => { phones = e.target.checked; A.S.settings.phones = phones; A.save(); bkNote(); }; bkNote();
       $('#umet', g).onchange = e => metro = e.target.checked;
       origPlayer($('#origp', g), so);
-      if ($('#lyok', g)) $('#lyok', g).onclick = () => { const sec = A.parseSheet($('#lyx', g).value); if (!sec.length || !sec.some(x => x[4])) return A.toast('No encontré letra con acordes. Pega las líneas de acordes y debajo la letra.', 4500);
+      if ($('#gask', g)) $('#gask', g).onclick = () => { quit(); window.Views.askApp(so.t, so.a, so); };
+      let lyCapo = 0; const setLyC = c => { lyCapo = c; $$('[data-lyc]', g).forEach(b => b.setAttribute('aria-pressed', +b.dataset.lyc === c)); };
+      $$('[data-lyc]', g).forEach(b => b.onclick = () => setLyC(+b.dataset.lyc));
+      // Si el texto pegado dice “capo 4” o “cejilla 4”, lo marcamos solo
+      if ($('#lyx', g)) $('#lyx', g).oninput = e => { const m = /(?:capo(?:traste)?|cejilla)\s*(?:en\s*(?:el\s*)?(?:traste\s*)?)?:?\s*(\d)/i.exec(e.target.value); if (m) setLyC(Math.min(7, +m[1])); };
+      if ($('#lyok', g)) $('#lyok', g).onclick = () => { const sec = A.parseSheet($('#lyx', g).value);
+        // Los acordes de la página suenan con capo: los pasamos a los acordes reales y Cuerda vuelve a calcular el capo para ti
+        if (lyCapo) sec.forEach(x => { x[1] = x[1].split(' ').map(c => M.transpose(c, lyCapo)).join(' '); }); if (!sec.length || !sec.some(x => x[4])) return A.toast('No encontré letra con acordes. Pega las líneas de acordes y debajo la letra.', 4500);
         const keep = so.sec[0] || []; sec.forEach(x => { x[2] = x[2] || keep[2] || so.strum; }); const mine = (A.S.mySongs || []).find(x => x.id === so.id);
-        so.sec = sec; so.lyr = true; if (mine) Object.assign(mine, so); else { so.id = 'u' + Date.now(); so.mine = true; A.S.mySongs = (A.S.mySongs || []).concat(so); } A.save(); A.toast('¡Letra lista! Ahora la verás mientras tocas.'); setup(); };
+        so.sec = sec; so.lyr = true; if (mine) Object.assign(mine, so); else { so.id = 'u' + Date.now(); so.mine = true; A.S.mySongs = (A.S.mySongs || []).concat(so); } A.save(); A.toast('¡Letra lista! Ahora la verás mientras tocas.'); const nr = M.bestCapo([...new Set(sec.flatMap(x => x[1].split(' ')))]); capo = nr.capo; setup(); };
       $('#gstart', g).onclick = async () => { useMic = await A.ensureMic(true); if (!useMic) return micGate(); if (P.needsMicCheck() && !P.micAsked) { P.micAsked = true; g.innerHTML = `<div class="gtop"><button class="x" data-q aria-label="Cerrar">×</button><h3>${esc(so.t)}</h3></div><div class="pbody" id="gmc"></div>`; $('[data-q]', g).onclick = quit; return micCheck($('#gmc', g), () => play(), { auto: true }); } play(); };
       if ($('#gfull', g)) $('#gfull', g).onclick = () => { quit(); A.playAny(so.t, so.a); };
     }

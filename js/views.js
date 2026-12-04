@@ -302,8 +302,22 @@
   function noAI(t, a, failed) {
     const q = encodeURIComponent((t + ' ' + (a || '')).trim());
     sheet(`<h2>${failed ? 'No estoy seguro de esta canción' : 'Busquemos los acordes'}</h2><p class="mut">${failed ? 'No quiero enseñarte acordes equivocados de “' + esc(t) + '”.' : 'Conecta tu IA en <a href="#perfil-ia" data-act="sheet-x">Perfil → Mi IA</a> y la preparo sola, completa.'} También puedes abrir una de estas páginas, copia los acordes y pégalos aquí: la convierto en juego.</p>
+      <div class="note"><b>Sin claves:</b> prepárala con tu app de Claude o ChatGPT. <button class="btn soft sm" data-act="ask-open" data-t="${esc(t || '')}" data-a="${esc(a || '')}">✨ Preparar con mi app de IA</button></div>
       <p><a href="https://www.cifraclub.com/?q=${q}" target="_blank" rel="noopener">Cifra Club</a> · <a href="https://www.lacuerda.net/busca.php?req=${q}" target="_blank" rel="noopener">LaCuerda.net</a> · <a href="https://www.ultimate-guitar.com/search.php?search_type=title&value=${q}" target="_blank" rel="noopener">Ultimate Guitar</a></p>
       <input class="inp" id="ps-t" value="${esc(t || '')}" placeholder="Canción"><input class="inp" id="ps-a" value="${esc(a || '')}" placeholder="Artista" style="margin-top:8px"><textarea class="inp" id="ps-x" style="margin-top:8px" placeholder="[Verso]&#10;G       D        Em      C"></textarea><button class="btn" data-act="paste-save" style="margin-top:10px">Crear juego</button>`);
+  }
+  // Preparar una canción con la app de Claude o ChatGPT de la persona (sin claves de API)
+  function askApp(t, a, base) {
+    const pr = A.songPrompt(t, a, base) + '\n\nResponde solo con el JSON dentro de un bloque de código, sin explicación.';
+    const enc = encodeURIComponent(pr);
+    sheet(`<h2>Prepárala con tu app de IA</h2><p class="mut">Usa tu plan de Claude (Pro o gratis) o ChatGPT, sin claves ni consola.</p>
+      <ol class="lysteps"><li>Abre tu app con la petición ya escrita:<div class="row" style="margin:8px 0"><a class="btn" href="https://claude.ai/new?q=${enc}" target="_blank" rel="noopener">Abrir en Claude ↗</a><a class="btn soft" href="https://chatgpt.com/?q=${enc}" target="_blank" rel="noopener">Abrir en ChatGPT ↗</a><button class="btn ghost sm" data-act="ask-copy">Copiar petición</button></div></li>
+      <li>Espera a que responda y copia todo su mensaje (el bloque de código con el JSON).</li>
+      <li>Pégalo aquí:</li></ol>
+      <textarea class="inp" id="ask-x" rows="6" placeholder='{"t": "…", "secs": { … }, "form": [ … ] }'></textarea>
+      <div class="row" style="margin-top:10px"><button class="btn" data-act="ask-go">Crear la canción</button></div>
+      <p class="tiny mut">La petición pide los acordes reales sin capo; Cuerda calcula el capo para tu nivel. Si quieres la letra, después la puedes pegar en “Letra con acordes”.</p>`);
+    askApp.cur = { t, a, pr };
   }
   function sheet(html) { closeSheet(); const el = document.createElement('div'); el.className = 'sheet'; el.innerHTML = `<div class="card"><button class="x" data-act="sheet-x" aria-label="Cerrar">×</button>${html}</div>`; document.body.appendChild(el); }
   function closeSheet() { const s = $('.sheet'); if (s) s.remove(); }
@@ -586,6 +600,12 @@
         finally { b.disabled = false; b.textContent = 'Conectar'; }
         return refreshAI(); }
       case 'voz-connect': { const k = ($('#voz-key').value || '').trim(); if (k.length < 10) { vozMsg = '<span class="badline">Pega tu clave completa.</span>'; return refreshVoz(); } b.disabled = true; b.textContent = 'Probando la voz…'; try { await Voz.connect(vozSel, k); A.save(); vozMsg = ''; viewProfile('tutor'); A.speak('¡Hola! Esta es mi nueva voz.'); } catch (err) { vozMsg = '<span class="badline">No pude activar la voz' + (err.status === 429 ? ': tu plan llegó al límite de hoy.' : err.status === 400 || err.status === 401 || err.status === 403 ? ': revisa la clave.' : '.') + '</span>'; refreshVoz(); } return; }
+      case 'ask-open': return askApp(b.dataset.t, b.dataset.a);
+      case 'ask-copy': { try { await navigator.clipboard.writeText(askApp.cur.pr); A.toast('Petición copiada. Pégala en tu app de IA.'); } catch (err) { A.toast('No pude copiar; usa el botón “Abrir en Claude”.'); } return; }
+      case 'ask-go': { const j = A.parseJSONLoose($('#ask-x').value), c = askApp.cur || {}; const s2 = A.songFromJSON(j, c.t, c.a);
+        if (!s2) return A.toast('No encontré una canción en lo que pegaste. Copia todo el bloque de código que respondió la IA.', 5000);
+        if (s2.mismatch) return A.toast(`Eso es “${s2.got}”, no “${c.t}”. Pídele a la IA la canción exacta.`, 5000);
+        S().mySongs = (S().mySongs || []).filter(x => !(x.t.toLowerCase() === s2.t.toLowerCase() && x.full)).concat(s2); A.save(); closeSheet(); A.toast('¡Lista! “' + s2.t + '” quedó en Mis canciones.'); window.Player.song(s2); return; }
       case 'voz-open': return openVoz();
       case 'voz-off': Voz.set(null); A.fixTutor(); A.save(); A.toast('Clave de voz quitada.'); return viewProfile('tutor');
       case 'ai-off': MyAI.set(null); aiSel = null; A.toast('IA desconectada de este dispositivo.'); return refreshAI();
@@ -618,5 +638,5 @@
   document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.tvoice !== undefined) { const st = S().settings; st.tvoice = Object.assign({}, st.tvoice, { [e.target.dataset.tvoice]: e.target.value }); A.save(); A.resetVoices(); A.speak(U.TUTORS[e.target.dataset.tvoice].hi + '. Así suena mi voz.', e.target.dataset.tvoice); } if (e.target.id === 'set-auto') { S().settings.autoNext = e.target.checked; A.save(); } if (e.target.id === 'set-accent') { S().settings.accent = e.target.checked; A.save(); refreshVoz(); } if (e.target.id === 'set-voice') { S().settings.voice = e.target.checked; if (!e.target.checked) A.hush(); A.save(); } if (e.target.id === 'm-file' && e.target.files.length) musicFiles([...e.target.files]); });
   document.addEventListener('submit', e => { if (e.target.id === 'askf') { e.preventDefault(); const q = $('#ask').value.trim(); if (q) { $('#ask').value = ''; ask(q); } } });
 
-  window.Views = { render, noAI, fab, spotifySetup, _ob: (n) => { OB.step = n; onboarding(); } };
+  window.Views = { askApp, render, noAI, fab, spotifySetup, _ob: (n) => { OB.step = n; onboarding(); } };
 }

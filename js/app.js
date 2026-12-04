@@ -293,29 +293,38 @@
     return sc;
   }
   // Prepara la canción COMPLETA: todas sus secciones en orden, repeticiones, rasgueo por sección y duración real
-  async function aiSong(t, a, base) {
+  // Instrucciones para preparar una canción (las usa tu IA conectada o tu app de Claude/ChatGPT)
+  function songPrompt(t, a, base) {
     const lvl = LES[Math.min(curIndex(), LES.length - 1)].lvl;
     const hint = base ? ` Progresión de referencia ya conocida: ${base.sec.map(x => x[0] + ': ' + x[1]).join(' | ')}.` : '';
-    const t0 = performance.now();
-    const j = await ai(`Eres un arreglista de guitarra acústica. Busca en la web los acordes reales de la canción EXACTA "${t}"${a ? ' de ' + a : ''} (no otra canción del mismo artista). Prepara esa canción COMPLETA para que un estudiante de nivel ${lvl}/10 la toque de principio a fin, siguiendo la grabación original.${hint}
+    return `Eres un arreglista de guitarra acústica. Busca en la web los acordes reales de la canción EXACTA "${t}"${a ? ' de ' + a : ''} (no otra canción del mismo artista). Prepara esa canción COMPLETA para que un estudiante de nivel ${lvl}/10 la toque de principio a fin, siguiendo la grabación original.${hint}
 NO escribas letra. Devuelve SOLO JSON con esta forma:
 {"t":"título","a":"artista","key":"tonalidad real","bpm":número,"bpb":4,"dur":"m:ss duración de la grabación",
 "secs":{"Intro":{"bars":"G D Em C","strum":"D.D.D.D.","feel":"suave, solo rasgueos largos"},"Verso":{...},"Pre-coro":{...},"Coro":{...},"Puente":{...},"Outro":{...}},
 "form":["Intro","Verso","Pre-coro","Coro","Verso","Pre-coro","Coro","Puente","Coro","Coro","Outro"],
 "g":["género"],"tip":"consejo corto en español"}
-Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, para que la suma de compases dure lo mismo que la grabación (compases ≈ duración en segundos × bpm ÷ 60 ÷ bpb). En "bars" cada palabra es UN compás con un acorde en notación inglesa (G, Am, F#m, Bb, D/F#); usa "G:2 D:2" si hay dos acordes en un compás. Usa los acordes reales de la grabación (la app calcula el capo). "strum" son 8 corcheas con D (abajo), U (arriba), X (golpe apagado) y . (silencio); cambia el rasgueo y "feel" según la energía de cada sección (verso suave, coro fuerte, etc.). Si no conoces la canción con seguridad devuelve {"error":"no la conozco"}.`, true, 'default', 120000, { search: true, onWait: w => toast(`Tu IA pidió esperar ${w} segundos (límite por minuto). Sigo intentando solo…`, 4000) });
-    if (j && window.MyAI && MyAI.ready()) MyAI.note('song', (performance.now() - t0) / 1000);
+Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, para que la suma de compases dure lo mismo que la grabación (compases ≈ duración en segundos × bpm ÷ 60 ÷ bpb). En "bars" cada palabra es UN compás con un acorde en notación inglesa (G, Am, F#m, Bb, D/F#); usa "G:2 D:2" si hay dos acordes en un compás. Usa los acordes reales de la grabación (la app calcula el capo). "strum" son 8 corcheas con D (abajo), U (arriba), X (golpe apagado) y . (silencio); cambia el rasgueo y "feel" según la energía de cada sección (verso suave, coro fuerte, etc.). Si no conoces la canción con seguridad devuelve {"error":"no la conozco"}.`;
+  }
+  // Convierte la respuesta de la IA en una canción de Cuerda (y revisa que sea la que pediste)
+  function songFromJSON(j, t, a) {
+    const lvl = LES[Math.min(curIndex(), LES.length - 1)].lvl;
     if (!j || j.error || !j.secs || !Array.isArray(j.form)) return null;
-    // ¿Es la misma canción que pediste? Si la IA devolvió otra, no la usamos
     const nz = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)|feat\..*$/g, '').replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter(w => w.length > 1);
-    const want = nz(t), got = nz(j.t), hit = want.filter(w => got.includes(w)).length;
-    if (j.t && want.length && hit / want.length < 0.6) { toast(`Tu IA me dio “${j.t}” en vez de “${t}”. No la usé: intenta escribir el título y el artista exactos.`, 6000); return { mismatch: true }; }
+    if (t) { const want = nz(t), got = nz(j.t), hit = want.filter(w => got.includes(w)).length; if (j.t && want.length && hit / want.length < 0.6) return { mismatch: true, got: j.t }; }
     const bpb = +j.bpb === 3 ? 3 : +j.bpb === 6 ? 6 : 4, pat = x => /^[DUX.]{6,12}$/.test(x || '') ? x : 'D.DU.UDU';
     const secs = {};
     Object.entries(j.secs).forEach(([n, v]) => { if (!v || typeof v.bars !== 'string') return; const bars = v.bars.split(/\s+/).filter(x => M.parseChord(x.split(':')[0])).join(' '); if (bars) secs[n] = [n.slice(0, 24), bars, pat(v.strum), String(v.feel || '').slice(0, 80)]; });
     const sec = j.form.filter(n => secs[n]).slice(0, 40).map(n => secs[n]);
     if (!sec.length) return null;
     return { id: 'u' + Date.now(), mine: true, ai: true, full: true, t: String(j.t || t).slice(0, 80), a: String(j.a || a || '').slice(0, 60), g: (Array.isArray(j.g) ? j.g : ['Mis canciones']).map(String).slice(0, 3), lvl, bpm: Math.min(200, Math.max(40, +j.bpm || 90)), bpb, strum: sec[0][2], key: String(j.key || ''), dur: String(j.dur || ''), tip: String(j.tip || '').slice(0, 200), sec };
+  }
+  async function aiSong(t, a, base) {
+    const t0 = performance.now();
+    const j = await ai(songPrompt(t, a, base), true, 'default', 120000, { search: true, onWait: w => toast(`Tu IA pidió esperar ${w} segundos (límite por minuto). Sigo intentando solo…`, 4000) });
+    if (j && window.MyAI && MyAI.ready()) MyAI.note('song', (performance.now() - t0) / 1000);
+    const s = songFromJSON(j, t, a);
+    if (s && s.mismatch) toast(`Tu IA me dio “${s.got}” en vez de “${t}”. No la usé: intenta escribir el título y el artista exactos.`, 6000);
+    return s;
   }
   // Abre cualquier canción: si no la tengo, la preparo automáticamente
   async function playAny(t, a, forceShort) {
@@ -417,7 +426,7 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
   }
 
   window.App = { get S() { return S; }, set S(v) { S = v; }, fresh, Store, save: () => Store.save(), say, speak, hush, coach, toast, confetti, addXP, completeLesson, track, ensureMic, songById, allSongs, findSong, playAny, songScore, parseSheet,
-    aiSong, beginSession, endSession, repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
+    aiSong, songPrompt, songFromJSON, parseJSONLoose: t => { t = String(t || '').replace(/^```(?:json)?/im, '').replace(/```\s*$/m, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { return null; } }, beginSession, endSession, repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
     render: () => render() };
   function render() { window.Views && window.Views.render(); }
   window.addEventListener('DOMContentLoaded', () => { fixTutor(); TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });
