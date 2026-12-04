@@ -53,6 +53,58 @@
     paintStr();
   }
 
+  // El acompañamiento solo toca raíz y quinta: para contar, exigimos que suene la tercera (la nota que solo da tu guitarra)
+  function fullChord(fr, name) { const p = M.parseChord(name); if (!p || !fr.chroma) return false; const third = p.pcs.find(x => x !== p.root && x !== (p.root + 7) % 12); const on = p.pcs.filter(x => fr.chroma[x] > 0.2).length; return on >= Math.min(3, p.pcs.length) - 0 && (third === undefined || fr.chroma[third] > 0.25); }
+  /* ---------- Prueba guiada de un acorde: cuerda por cuerda y luego completo, dos veces ---------- */
+  const FING = ['', 'índice', 'medio', 'anular', 'meñique'];
+  function guidedChord(el, name, onOk, capo = 0) {
+    const sh = M.shapeFor(name);
+    if (!sh) return chordCheck(el, name, onOk, capo);
+    const strs = sh.f.map((f, i) => f < 0 ? null : { str: 6 - i, fret: f, fing: sh.g[i] || 0, midi: M.tabMidi(6 - i, f) + capo, open: M.tabMidi(6 - i, 0) + capo }).filter(Boolean);
+    let round = 1, phase = 'str', k = 0, held = 0, wrong = 0, lastHint = 0, good = 0, done = false;
+    el.innerHTML = `<div class="gch card">
+      <div class="gch-top"><span class="gch-round" id="gr"></span><div class="gch-rounds"><i id="r1"></i><i id="r2"></i></div></div>
+      <div class="gch-main"><div class="gch-dia">${U.chordSVG(name, { label: name + ' · ' + M.chordEs(name) })}</div>
+        <div class="gch-side"><div class="gch-now" id="gnow"></div><div class="gch-strs" id="gstrs"></div>${micBar()}<div class="verdict" id="gv"></div></div></div>
+      <div class="row" style="justify-content:center"><button class="btn soft sm" id="ghear">${U.icon('speaker')} Escuchar</button><button class="btn ghost sm" id="gskip">Saltar esta cuerda</button><button class="btn ghost sm" id="gno">Seguir sin micrófono</button></div></div>`;
+    const now = $('#gnow', el), list = $('#gstrs', el), v = $('#gv', el);
+    const paint = () => {
+      $('#gr', el).textContent = `Ronda ${round} de 2`;
+      ['r1', 'r2'].forEach((id, i) => $('#' + id, el).className = i + 1 < round || (i + 1 === round && done) ? 'ok' : i + 1 === round ? 'on' : '');
+      list.innerHTML = strs.map((s, i) => `<span class="${phase !== 'str' || i < k ? 'ok' : i === k ? 'on' : ''}"><b>${s.str}ª</b><small>${s.fret ? 'tr. ' + s.fret : 'aire'}</small></span>`).join('') + `<span class="${phase === 'full' ? 'on' : done ? 'ok' : ''} all"><b>♪</b><small>todo</small></span>`;
+      if (phase === 'str') { const s = strs[k]; now.innerHTML = `<small>Toca solo la</small><b>cuerda ${s.str}ª</b><span>${s.fret ? `traste ${s.fret} · dedo ${s.fing} (${FING[s.fing]})` : 'al aire, sin pisar'}</span>`; $('#gskip', el).hidden = false; }
+      else if (phase === 'full') { now.innerHTML = `<small>Ahora</small><b>rasguea todo</b><span>el acorde ${esc(name)} completo</span>`; $('#gskip', el).hidden = true; }
+    };
+    const ding = () => { if (A.S.settings.tunerSound !== false) M.beep(2093, 0, 0.12, 0.12, 'triangle'); };
+    const nextStr = () => { k++; held = 0; wrong = 0; ding(); if (k >= strs.length) { phase = 'full'; good = 0; v.textContent = '¡Todas las cuerdas suenan! Ahora el acorde completo.'; } paint(); };
+    const roundDone = () => {
+      M.chime(false);
+      if (round === 1) { round = 2; phase = 'str'; k = 0; v.textContent = '¡Muy bien! Otra vez para confirmar.'; A.say('¡Muy bien! Hazlo otra vez para confirmar.', 'cheer'); paint(); return; }
+      done = true; phase = 'done'; paint(); v.innerHTML = '✓ ¡Lo estás haciendo perfectamente bien!'; v.classList.add('ok'); el.querySelector('.gch').classList.add('win');
+      setTimeout(() => M.chime(true), 350); A.addXP(10, 'acordes'); if (L) L.heard = true; A.say('¡Perfecto! Tu ' + M.chordEs(name) + ' suena limpio.', 'cheer'); onOk && onOk(true);
+    };
+    $('#ghear', el).onclick = () => phase === 'str' ? M.pluck(strs[k].midi, 0, 0.5, 1.8) : M.strum(name);
+    $('#gskip', el).onclick = () => phase === 'str' && nextStr();
+    $('#gno', el).onclick = () => { if (done) return; done = true; v.textContent = 'Puedes seguir. Los puntos llegan cuando te escucho tocar.'; onOk && onOk(false); };
+    wireMic(el, fr => {
+      if (done) return;
+      if (phase === 'str') {
+        const s = strs[k], m = fr.stable;
+        if (m == null) { held = 0; return; }
+        const d = m - s.midi, ok = Math.abs(d) < 0.5 || (s.midi < 52 && Math.abs(d - 12) < 0.5);
+        if (ok) { held++; wrong = 0; if (held >= 3) nextStr(); return; }
+        held = 0; wrong++;
+        if (wrong > 30 && performance.now() - lastHint > 5000) { lastHint = performance.now(); wrong = 0;
+          const hint = s.fret && Math.abs(m - s.open) < 0.5 ? `Suena al aire: presiona con el dedo ${s.fing} justo detrás del traste ${s.fret}.` : s.fret && Math.abs(m - s.midi) < 1.5 ? 'Casi: presiona un poco más fuerte, cerca del traste.' : `Esa nota es ${M.midiName(m)}. Busca la cuerda ${s.str}ª.`;
+          v.textContent = hint; }
+      } else if (phase === 'full') {
+        if (!fr.active) return;
+        if (M.Ear.chordMatch(fr, name, capo).ok) { good++; if (good >= 5) roundDone(); } else good = Math.max(0, good - 1);
+      }
+    });
+    paint();
+  }
+
   /* ---------- Prueba y calibración del micrófono ---------- */
   // 1) silencio para medir el cuarto, 2) tocar la 6ª cuerda al aire, 3) ajustar volumen y compuerta solos.
   function micCheck(el, onDone, opts = {}) {
@@ -317,7 +369,7 @@
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = []; let n; while ((n = walk.nextNode())) if (n.textContent.trim()) nodes.push(n);
     nodes.forEach(t => { const f = document.createDocumentFragment(); t.textContent.split(/(\s+)/).forEach(w => { if (!w) return; if (/^\s+$/.test(w)) f.appendChild(document.createTextNode(w)); else { const sp = document.createElement('span'); sp.className = 'kw'; sp.textContent = w; f.appendChild(sp); } }); t.replaceWith(f); });
     const ws = [...root.querySelectorAll('.kw')], total = ws.reduce((a, w) => a + w.textContent.length + 1, 0); let acc = 0; ws.forEach(w => { acc += w.textContent.length + 1; w.dataset.at = acc / total; });
-    return p => ws.forEach(w => { const on = p >= +w.dataset.at - 0.02; w.classList.toggle('rd', on); });
+    let lastCur = null; return p => { let cur = null; ws.forEach(w => { const on = p >= +w.dataset.at - 0.02; w.classList.toggle('rd', on); if (on) cur = w; }); if (p >= 0.999) cur = null; if (cur !== lastCur) { if (lastCur) lastCur.classList.remove('cur'); if (cur) cur.classList.add('cur'); lastCur = cur; } };
   }
   function setNext(on) { canNext = on; const b = $('#next'); if (b) b.disabled = !on; }
   const HOLD = '<button class="btn ghost sm" id="hold" title="Quedarme en este paso">Pausar</button>';
@@ -361,10 +413,8 @@
       const tk = stepTok; pr.then(spoke => { if (tk !== stepTok) return; lit(1); kar(1); if (!spoke) setTimeout(() => autoNext(1400), readMs(spoken) - 1400); else autoNext(1700, readMs(spoken) * 0.55); });
     },
     chord(s) {
-      frame(`<div class="stage"><div class="card">${U.chordSVG(s.c, { label: s.c + ' · ' + M.chordEs(s.c) })}<div class="row" style="justify-content:center;margin-top:8px"><button class="btn soft sm" id="hear">${U.icon('speaker')} Escuchar cómo suena</button></div></div><div id="chk"></div></div>`,
-        NEXT('Continuar', false), 'happy', s.tip || ('Forma el acorde ' + s.c));
-      $('#hear').onclick = () => M.strum(s.c);
-      chordCheck($('#chk'), s.c, () => setNext(true));
+      frame('<div id="chk"></div>', NEXT('Continuar', false), 'happy', s.tip || ('Forma el acorde ' + s.c + ' y vamos a revisarlo cuerda por cuerda.'));
+      guidedChord($('#chk'), s.c, () => setNext(true));
     },
     notes(s) {
       let k = 0, held = 0, last = null, lastT = 0, done = false, env = 0, minEnv = 1, armed = true;
@@ -387,26 +437,60 @@
       });
     },
     changes(s) {
-      let n = 0, micN = 0, t = 60, run = false, want = 0, good = 0, iv;
+      // Entrenador: alterna dos acordes con metrónomo y bajo de acompañamiento, en 3 velocidades; el micrófono revisa cada compás
+      const ST = [{ n: 'Lento', bpm: 50 }, { n: 'Medio', bpm: 68 }, { n: 'Rápido', bpm: 86 }], BARS = 8;
       const key = s.a + '-' + s.b, rec = A.S.prog.changes[key] || 0;
-      frame(`<div class="stage"><div class="card"><div class="row" style="justify-content:center">${U.chordSVG(s.a)}<span class="disp" style="font-size:28px">⇄</span>${U.chordSVG(s.b)}</div></div>
-        <div class="card" style="text-align:center"><div class="bignum" id="cn">0</div><div class="mut">cambios · meta ${s.target}${rec ? ' · tu récord ' + rec : ''}</div><div class="disp" style="font-size:28px;margin:10px 0" id="ct">1:00</div>
-        <div class="row" style="justify-content:center"><button class="btn" id="cgo">${U.icon('play')} Empezar 1 minuto</button><button class="btn soft" id="cplus">+1 cambio (sin puntos)</button></div>
-        <div style="margin-top:12px" class="listen">${micBar()}<div class="small mut">Con el micrófono cuento tus cambios solo. También puedes tocar “+1” en cada cambio.</div></div></div></div>`, NEXT('Continuar', false), 'happy', `Cambios de un minuto entre ${s.a} y ${s.b}. Toca una vez cada acorde y cambia lo más rápido que puedas, sin perder la forma.`);
-      const paint = () => { $('#cn').textContent = n; $('#ct').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+      let sch = null, res = ST.map(() => []), barOk = 0, barFr = 0, curBar = -1, heardAny = false, finished = false;
+      const root = c => { const p = M.parseChord(c); return p ? 40 + ((p.root - 4 + 12) % 12) : 40; };
+      frame(`<div class="trainer card">
+        <div class="tr-stages">${ST.map((x, i) => `<div class="tr-st" data-st="${i}"><b>${x.n}</b><small>${x.bpm} BPM</small><div class="tr-dots">${'<i></i>'.repeat(BARS)}</div></div>`).join('')}</div>
+        <div class="tr-stage"><div class="tr-cur" id="tcur">${U.chordSVG(s.a)}</div><div class="tr-mid"><div class="tr-beats" id="tbeats">${[1, 2, 3, 4].map(n => `<i>${n}</i>`).join('')}</div><div class="tr-msg" id="tmsg">Toca ${esc(s.a)} y ${esc(s.b)}, un compás cada uno</div></div><div class="tr-next"><small>Sigue</small><div id="tnext">${U.chordSVG(s.b)}</div></div></div>
+        <div class="row" style="justify-content:center"><button class="btn" id="tgo">${U.icon('play')} Empezar</button><label class="switch sm">Guitarra guía <span class="mut">(mejor con audífonos)</span><input type="checkbox" id="tgu"></label></div>
+        <div class="listen">${micBar()}</div></div>`, NEXT('Continuar', false), 'happy', `Vamos a alternar ${M.chordEs(s.a)} y ${M.chordEs(s.b)}: primero lento, luego medio y al final rápido. Yo te escucho en cada cambio.`);
+      const g = $('.trainer'), msg = $('#tmsg'), beats = $$('#tbeats i');
+      const at = (t, fn) => setTimeout(fn, Math.max(0, (t - M.audio().currentTime) * 1000));
+      const markBar = (bi) => { const st = Math.floor(bi / BARS), d = $$(`.tr-st[data-st="${st}"] .tr-dots i`, g)[bi % BARS]; const ok = M.Ear.on && barOk >= 3; if (M.Ear.on && barFr > 0) { res[st].push(ok); if (ok) heardAny = true; } if (d) d.className = !M.Ear.on ? 'na' : ok ? 'ok' : 'no'; barOk = 0; barFr = 0; };
       const end = () => {
-        clearInterval(iv); run = false; const best = Math.max(rec, n); A.S.prog.changes[key] = best; if (micN > 0) { A.addXP(10 + micN, 'acordes'); L.heard = true; }
-        const msg = n >= s.target ? `¡${n} cambios! Superaste la meta. ${n > rec && rec ? '¡Nuevo récord!' : ''}` : `${n} cambios. ¡Muy bien! Mañana vas por ${n + 2}. La meta es ${s.target}.`;
-        A.say(msg, 'cheer'); A.confetti && n > rec && rec && A.confetti(); setNext(true); $('#cgo').innerHTML = 'Otra vez'; $('#cgo').disabled = false;
+        if (finished) return; finished = true; stop();
+        const tot = res.reduce((a, r) => a + r.filter(Boolean).length, 0), best = Math.max(rec, tot); A.S.prog.changes[key] = best;
+        const msgEnd = !M.Ear.on ? '¡Terminaste las tres velocidades! Activa el micrófono para que revise cada cambio.' : `¡${tot} de ${ST.length * BARS} cambios limpios!${tot > rec && rec ? ' ¡Nuevo récord!' : ''} ${tot >= ST.length * BARS * 0.7 ? 'Excelente.' : 'Repite cuando quieras para mejorar.'}`;
+        msg.textContent = msgEnd; if (heardAny) { A.addXP(10 + tot, 'acordes'); L.heard = true; M.chime(true); A.confetti && tot > rec && A.confetti(); }
+        A.say(msgEnd, 'cheer'); setNext(true); $('#tgo').innerHTML = '↺ Otra vez';
       };
-      $('#cgo').onclick = () => { if (run) return; n = 0; micN = 0; t = 60; run = true; want = 0; paint(); $('#cgo').disabled = true; M.click(M.audio().currentTime + 0.05, true); iv = setInterval(() => { t--; paint(); if (t <= 0) end(); }, 1000); off(() => clearInterval(iv)); };
-      $('#cplus').onclick = () => { if (run) { n++; paint(); } };
-      wireMic($('.listen'), fr => {
-        if (!run || !fr.active) { good = 0; return; }
-        const tg = want === 0 ? s.a : s.b;
-        if (M.Ear.chordMatch(fr, tg).ok) { good++; if (good >= 3) { good = 0; if (want === 1) { n++; micN++; paint(); } want = 1 - want; if (want === 0 && n === 0) { } } } else good = 0;
+      function stop() { if (sch) sch.stop(); sch = null; A.track(false); }
+      off(stop);
+      $('#tgo').onclick = () => {
+        if (sch) { stop(); $('#tgo').innerHTML = U.icon('play') + ' Seguir'; return; }
+        res = ST.map(() => []); finished = false; curBar = -1; $$('.tr-dots i', g).forEach(d => d.className = ''); A.hush(); A.track(true);
+        $('#tgo').innerHTML = U.icon('pause') + ' Pausar';
+        let stIdx = 0;
+        sch = M.Scheduler((beat, t, spb) => {
+          const inBar = beat % 4;
+          if (beat < 4) { M.click(t, inBar === 0); at(t, () => { msg.textContent = 'Prepárate… ' + (4 - inBar); beats.forEach((b, i) => b.classList.toggle('on', i === inBar)); }); return; }
+          const bi = Math.floor((beat - 4) / 4), st = Math.floor(bi / BARS);
+          if (st >= ST.length) { at(t, () => { markBar(bi - 1); end(); }); return; }
+          if (st !== stIdx) { stIdx = st; sch.setBpm(ST[st].bpm); }
+          const ch = bi % 2 ? s.b : s.a, nx = bi % 2 ? s.a : s.b;
+          M.click(t, inBar === 0);
+          if (inBar === 0) M.pluck(root(ch), t, 0.32, spb * 2);
+          if (inBar === 2) M.pluck(root(ch) + 7, t, 0.22, spb * 1.5);
+          if ($('#tgu') && $('#tgu').checked && (inBar === 0 || inBar === 2)) M.strum(ch, t, 'D', 0.14, 0.5);
+          at(t, () => {
+            beats.forEach((b, i) => b.classList.toggle('on', i === inBar));
+            if (inBar === 0) {
+              if (curBar >= 0) markBar(curBar); curBar = bi;
+              $('#tcur').innerHTML = U.chordSVG(ch); $('#tcur').classList.remove('swap'); void $('#tcur').offsetWidth; $('#tcur').classList.add('swap'); $('#tnext').innerHTML = U.chordSVG(nx);
+              $$('.tr-st', g).forEach((x, i) => x.className = 'tr-st' + (i === st ? ' on' : i < st ? ' done' : ''));
+              msg.textContent = `${ST[st].n} · compás ${bi % BARS + 1} de ${BARS}`;
+            }
+          });
+        });
+        sch.start(ST[0].bpm);
+      };
+      wireMic($('.trainer .listen'), fr => {
+        if (!sch || curBar < 0 || !fr.active) return;
+        const ch = curBar % 2 ? s.b : s.a; barFr++; if (M.Ear.chordMatch(fr, ch).ok && fullChord(fr, ch)) barOk++;
       });
-      paint();
     },
     strum(s) {
       const bpb = s.p.length / 2; let sch = null, bar = 0, pos = -1, hits = 0, frames = 0, okFr = 0;

@@ -1,8 +1,11 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_VERSION = '1.5.1';
+window.CUERDA_VERSION = '1.5.2';
 window.CUERDA_CHANGES = [
+  ['1.5.2', 'Ajustes', [
+    'Lía y Valentina con voces del dispositivo; más tutores con voces creadas con IA. Prueba guiada de acordes, entrenador de cambios, números de los dedos y animaciones nuevas.'
+  ]],
   ['1.5.1', 'Ajustes', [
     'Voces del dispositivo por defecto, Spotify sincronizado con tu cuenta, portadas, afinador automático con sonidos y controles de voz en las lecciones.'
   ]],

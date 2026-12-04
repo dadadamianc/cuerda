@@ -77,6 +77,10 @@
   const arr = j => Array.isArray(j) ? j : (j && typeof j === 'object' ? Object.values(j).find(Array.isArray) || null : null);
 
   /* ---------- Voz ---------- */
+  // Lía y Valentina usan las voces del dispositivo; los demás tutores necesitan voces creadas con IA
+  const aiVoice = () => !IN_CLAUDE && window.Voz && Voz.ready();
+  const tutorOk = k => !!U.TUTORS[k] && (!U.TUTORS[k].ai || aiVoice() || IN_CLAUDE);
+  function fixTutor() { if (!tutorOk(S.settings.tutor)) S.settings.tutor = 'lia'; }
   const tutor = () => U.TUTORS[S.settings.tutor] || U.TUTORS.lia;
   function talking(on) { $$('.tutor').forEach(t => t.classList.toggle('talk', on)); }
   const plain = h => String(h).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -140,7 +144,7 @@
       // iOS a veces no dispara onend: lo cerramos por tiempo
       setTimeout(() => { if (id === speakId && !speechSynthesis.speaking) { clearInterval(est); res(done()); } }, text.length / (8 * u.rate) * 1000 + 4000);
     });
-    if (!IN_CLAUDE && window.Voz && Voz.ready() && S.settings.accent === true) {
+    if (!IN_CLAUDE && window.Voz && Voz.ready() && (S.settings.accent === true || t.ai)) {
       return Voz.speak(text, tk, () => talking(true), onProgress).then(() => done(), () => id === speakId ? device() : false);
     }
     return device();
@@ -350,8 +354,8 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
   }
 
   window.App = { get S() { return S; }, set S(v) { S = v; }, fresh, Store, save: () => Store.save(), say, speak, hush, coach, toast, confetti, addXP, completeLesson, track, ensureMic, songById, allSongs, findSong, playAny, songScore, parseSheet,
-    repeat, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
+    repeat, tutorOk, fixTutor, aiVoice, devVoice: k => pickVoice(U.TUTORS[k]), resetVoices: () => { vkey = ''; }, curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyRefresh, spLinked, spSetId, spotifyPKCE, spId, spRedirect, FB, KEY, low,
     render: () => render() };
   function render() { window.Views && window.Views.render(); }
-  window.addEventListener('DOMContentLoaded', () => { TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });
+  window.addEventListener('DOMContentLoaded', () => { fixTutor(); TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });
 }

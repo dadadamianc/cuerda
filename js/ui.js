@@ -27,15 +27,15 @@
       hi: '¡Hola! Soy Lía', ok: ['¡Muy bien!', '¡Excelente, así se hace!', '¡Eso es, sigue así!'], bio: 'Toca cumbia y pop acústico. Paciente y muy alegre.' },
     vale: { vibe: 'Voz dulce', name: 'Valentina', from: 'Guadalajara, México', lang: 'es-MX', voice: 'glassy', rate: 1.05, pitch: 1.22, g: 'f', skin: '#c98a60', hair: '#1f130d', style: 'long', shirt: '#7a52e6', acc: 'flower',
       hi: '¡Hola! Soy Valentina', ok: ['¡Qué bien suena!', '¡Muy bien hecho!', '¡Te quedó precioso!'], bio: 'Creció con mariachi y ama el pop alternativo. Muy detallista.' },
-    cami: { vibe: 'Voz tranquila', name: 'Camila', from: 'Buenos Aires, Argentina', lang: 'es-AR', voice: 'buttery', rate: 0.95, pitch: 1.02, g: 'f', skin: '#f3d0b5', hair: '#a0522d', style: 'bangs', shirt: '#13a596', acc: 'glasses',
+    cami: { ai: true, vibe: 'Voz tranquila', name: 'Camila', from: 'Buenos Aires, Argentina', lang: 'es-AR', voice: 'buttery', rate: 0.95, pitch: 1.02, g: 'f', skin: '#f3d0b5', hair: '#a0522d', style: 'bangs', shirt: '#13a596', acc: 'glasses',
       hi: '¡Hola! Soy Camila', ok: ['¡Genial!', '¡Muy bien!', '¡Eso sonó hermoso!'], bio: 'Rock y folk. Te explica la teoría con calma.' },
-    mateo: { vibe: 'Voz enérgica', name: 'Mateo', from: 'Ciudad de México', lang: 'es-MX', voice: 'rounded', rate: 1.03, pitch: 0.88, g: 'm', skin: '#d29a70', hair: '#21150e', style: 'beanie', shirt: '#2a68dd', acc: 'beanie',
+    mateo: { ai: true, vibe: 'Voz enérgica', name: 'Mateo', from: 'Ciudad de México', lang: 'es-MX', voice: 'rounded', rate: 1.03, pitch: 0.88, g: 'm', skin: '#d29a70', hair: '#21150e', style: 'beanie', shirt: '#2a68dd', acc: 'beanie',
       hi: '¡Hola! Soy Mateo', ok: ['¡Buenísimo!', '¡Qué buen nivel!', '¡Muy bien!'], bio: 'Rockero y fan del blues. Te reta con cariño.' },
-    santi: { vibe: 'Voz grave', name: 'Santiago', from: 'Cali, Colombia', lang: 'es-CO', voice: 'rounded', rate: 0.97, pitch: 0.8, g: 'm', skin: '#8c5a3a', hair: '#140c08', style: 'curlyshort', shirt: '#e8a12a', acc: 'beard',
+    santi: { ai: true, vibe: 'Voz grave', name: 'Santiago', from: 'Cali, Colombia', lang: 'es-CO', voice: 'rounded', rate: 0.97, pitch: 0.8, g: 'm', skin: '#8c5a3a', hair: '#140c08', style: 'curlyshort', shirt: '#e8a12a', acc: 'beard',
       hi: '¡Hola! Soy Santiago', ok: ['¡Excelente!', '¡Así se hace!', '¡Qué bien sonó!'], bio: 'Salsa de corazón y guitarra de vallenato. Siempre con buena energía.' },
-    diego: { vibe: 'Voz serena', name: 'Diego', from: 'Santiago, Chile', lang: 'es-CL', voice: 'buttery', rate: 0.93, pitch: 0.94, g: 'm', skin: '#efc39d', hair: '#6b4a2b', style: 'wavy', shirt: '#33845a', acc: 'stubble',
+    diego: { ai: true, vibe: 'Voz serena', name: 'Diego', from: 'Santiago, Chile', lang: 'es-CL', voice: 'buttery', rate: 0.93, pitch: 0.94, g: 'm', skin: '#efc39d', hair: '#6b4a2b', style: 'wavy', shirt: '#33845a', acc: 'stubble',
       hi: '¡Hola! Soy Diego', ok: ['¡Perfecto!', '¡Muy bien!', '¡Impecable!'], bio: 'Fingerstyle y trova. Te enseña a tocar con sensibilidad.' },
-    ari: { vibe: 'Voz juvenil', name: 'Ari', from: 'Lima, Perú', lang: 'es-PE', voice: 'airy', rate: 1.06, pitch: 1.04, g: 'n', skin: '#b97f58', hair: 'var(--sec)', style: 'undercut', shirt: '#cc2f86', acc: 'earring',
+    ari: { ai: true, vibe: 'Voz juvenil', name: 'Ari', from: 'Lima, Perú', lang: 'es-PE', voice: 'airy', rate: 1.06, pitch: 1.04, g: 'n', skin: '#b97f58', hair: 'var(--sec)', style: 'undercut', shirt: '#cc2f86', acc: 'earring',
       hi: '¡Hola! Soy Ari', ok: ['¡Increíble!', '¡Muy bien!', '¡Lo hiciste genial!'], bio: 'Indie, K-pop y producción. Creativo y muy paciente.' }
   };
   function tutorSVG(id = 'lia', mood = 'happy', cls = 'tutor') {

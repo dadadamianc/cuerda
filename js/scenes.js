@@ -84,6 +84,15 @@
     ${label(200, 210, 'Justo detrás del traste, con la yema', 'yema')}
   </svg>`;
 
+  S.fnum = () => { const F = [['indice', '1', 154, 62, 'Índice'], ['medio', '2', 198, 44, 'Medio'], ['anular', '3', 242, 54, 'Anular'], ['menique', '4', 284, 84, 'Meñique']];
+    return `<svg viewBox="0 0 400 230" class="scene">
+    <g class="handg">
+      <path d="M118 150c0-18 10-30 30-30h140c18 0 28 12 28 30v30c0 26-24 44-56 44h-88c-34 0-54-20-54-44z" fill="#f1c7a3"/>
+      <path d="M130 168c-26-6-50-24-60-46-5-12 9-21 19-12 13 13 27 23 45 28z" fill="#ecbd98" stroke="#e2ad87" stroke-width="1.5" class="thumb"/>
+      ${F.map(([w, n, x, top, nm], i) => W(w, `<g class="fing" style="--d:${i * 0.12}s"><rect x="${x - 20}" y="${top}" width="40" height="${160 - top}" rx="20" fill="#f1c7a3" stroke="#e2ad87" stroke-width="1.5"/><circle cx="${x}" cy="${top + 18}" r="15" class="fdot"/><text x="${x}" y="${top + 24}" text-anchor="middle" class="fnum">${n}</text></g>`) + `<text x="${x}" y="${top - 10}" text-anchor="middle" class="lt fnm" data-w2="${w}">${nm}</text>`).join('')}
+    </g>
+    ${label(120, 214, 'Pulgar: sin número', 'pulgar')}
+  </svg>`; };
   S.rhythm = () => `<svg viewBox="0 0 400 230" class="scene tappable" data-click>
     ${[0, 1, 2, 3].map(i => `<g class="beat" style="--d:${i * 0.5}s"><circle cx="${80 + i * 80}" cy="80" r="26" class="bdot"/><text x="${80 + i * 80}" y="90" text-anchor="middle" class="bnum">${i + 1}</text></g>`).join('')}
     ${['↓', '↓', '↑', '↑', '↓', '↑'].map((a, i) => `<text x="${60 + i * 56}" y="170" text-anchor="middle" class="arrowt" style="--d:${i * 0.33}s">${a}</text>`).join('')}
@@ -164,6 +173,7 @@
   const ES = { 'mi menor': 'Em', 'la menor': 'Am', 're menor': 'Dm', 'si menor': 'Bm', 'do mayor': 'C', 'sol mayor': 'G', 're mayor': 'D', 'la mayor': 'A', 'mi mayor': 'E', 'fa mayor': 'F' };
   function pick(h, t) {
     const n = norm(h + ' ' + t), nh = norm(h), raw = h + ' ' + String(t).replace(/<[^>]+>/g, ' ');
+    if (/numeros de tus dedos|indice.*medio.*anular.*menique/.test(n)) return ['fnum'];
     if (/partes de la guitarra|clavija.*cejuela|cejuela.*mastil/.test(n)) return ['parts'];
     if (/sentar|sientate|postura|espalda recta/.test(n)) return ['posture'];
     if (/afina/.test(nh) || /aguja|bemol\).*aprieta|aprieta la clavija/.test(n)) return ['tune'];
@@ -202,7 +212,15 @@
     root.querySelectorAll('[data-strum]').forEach(b => b.addEventListener('click', () => M.strum(b.dataset.strum)));
     root.querySelectorAll('[data-strumc]').forEach(b => b.addEventListener('click', () => { M.strum(b.dataset.strumc); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 500); }));
     const rc = root.querySelector('[data-click]'); if (rc) rc.addEventListener('click', () => { const a = M.audio(); [0, 1, 2, 3].forEach(i => M.click(a.currentTime + 0.05 + i * 0.5, i === 0)); });
-    return p => els.forEach(e => e.classList.toggle('lit', p >= +e.dataset.at - 0.01));
+    root.addEventListener('pointermove', e => { const r = root.getBoundingClientRect(); root.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%'); root.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%'); });
+    // Entrada escalonada de cada parte del dibujo
+    const svg = root.querySelector('svg.scene');
+    if (svg) [...svg.children].forEach((c, i) => { if (c.tagName === 'defs') return; const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'in'); g.style.setProperty('--n', Math.min(i, 24)); c.replaceWith(g); g.appendChild(c); });
+    // Brillo y destellos cuando el tutor nombra algo
+    const burst = e => { if (!svg) return; try { const b = e.getBBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2, g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'burst');
+      g.innerHTML = [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const a = k / 8 * Math.PI * 2; return `<circle cx="${cx}" cy="${cy}" r="3" style="--x:${Math.cos(a) * 26}px;--y:${Math.sin(a) * 22}px;fill:${['var(--pri)', 'var(--sec)', 'var(--acc)'][k % 3]}"/>`; }).join('') + `<circle class="ring" cx="${cx}" cy="${cy}" r="${Math.max(b.width, b.height) / 2 + 4}"/>`;
+      svg.appendChild(g); setTimeout(() => g.remove(), 900); } catch (x) { } };
+    return p => els.forEach(e => { const on = p >= +e.dataset.at - 0.01; if (on && !e.classList.contains('lit')) { e.classList.add('lit'); if (p < 0.999) burst(e); } else if (!on) e.classList.remove('lit'); });
   }
   window.Scenes = { render, wire, pick, S };
 })();
