@@ -48,16 +48,14 @@ label.lab{display:block;font-weight:800;font-size:15px;margin:16px 0 8px}
 /* Tutores animados */
 .tutor{width:112px;height:112px;flex:none;overflow:visible}
 .tutor.big{width:150px;height:150px}.tutor.mini{width:42px;height:42px}
-.tutor .tb,.tutor .hd,.tutor .gt,.tutor .mouth,.tutor .lids,.tutor .nt text{transform-box:view-box}
+.tutor .tb,.tutor .hd,.tutor .mouth,.tutor .lids,.tutor .nt text{transform-box:view-box}
 .tutor .tb{transform-origin:60px 120px;animation:breathe 3.8s ease-in-out infinite}
 .tutor .hd{transform-origin:60px 92px;animation:sway 5s ease-in-out infinite}
-.tutor .gt{transform-origin:98px 70px}
 .tutor .lids{transform-origin:60px 58px;animation:blink 5.5s infinite}
 .tutor .mouth{transform-origin:60px 83px}
 .tutor .nt{opacity:0}
 .tutor.talk .mouth{animation:talk .2s ease-in-out infinite alternate}
 .tutor.talk .hd{animation:nod .55s ease-in-out infinite alternate}
-.tutor.talk .gt{animation:strum .5s ease-in-out infinite alternate}
 .tutor.talk .nt{opacity:1}.tutor.talk .nt text{animation:noteUp 1.4s ease-out infinite}.tutor.talk .nt text+text{animation-delay:.7s}
 .tutor.m-cheer .tb{animation:hop .9s ease-in-out 2}
 @keyframes breathe{50%{transform:scale(1.015) translateY(-.6px)}}
@@ -68,3 +66,5 @@ label.lab{display:block;font-weight:800;font-size:15px;margin:16px 0 8px}
 @keyframes strum{to{transform:rotate(-6deg)}}
 @keyframes hop{40%{transform:translateY(-7px)}70%{transform:translateY(0)}}
 @keyframes noteUp{from{transform:translate(0,0);opacity:0}30%{opacity:1}to{transform:translate(6px,-26px);opacity:0}}
+
+.tutor.talk .tpk{animation:pickWig .6s ease-in-out infinite alternate}@keyframes pickWig{to{opacity:.6}}

@@ -1,8 +1,17 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_VERSION = '1.3.5';
+window.CUERDA_VERSION = '1.4.0';
 window.CUERDA_CHANGES = [
+  ['1.4.0', 'Tutores, voces y más color', [
+    'Si ya tienes cuenta y entras desde otro dispositivo, vas directo a tu inicio con todo tu progreso, sin repetir la bienvenida.',
+    'El menú lateral ya no se corta en iPad: siempre se ve tu nombre, tu racha y la versión.',
+    'Tutores rediseñados: sin la guitarra detrás de la cabeza, el pelo se mueve con la cabeza y Valentina tiene un peinado nuevo.',
+    'Cada tutor tiene su propia voz: los hombres suenan como hombres y las mujeres como mujeres, con tono y ritmo distintos.',
+    'Los tutores hablan en un español claro y amable, sin jerga regional.',
+    'Más color en géneros, artistas, apps de música y tarjetas de canciones, siempre con los colores de tu paleta.',
+    'Las tarjetas de canciones ahora están centradas y parejas.'
+  ]],
   ['1.3.5', 'Ícono nuevo', [
     'El ícono de la app ahora está centrado y tiene fondo coral con naranja, con los colores de Cuerda.'
   ]],

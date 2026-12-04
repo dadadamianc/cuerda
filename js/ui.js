@@ -21,22 +21,22 @@
   };
   const icon = (n, cls = 'icon') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
-  /* ---------- Tutores: 3 mujeres, 3 hombres y Ari, cada uno con su acento ---------- */
+  /* ---------- Tutores: 3 mujeres, 3 hombres y Ari, cada uno con su propia voz ---------- */
   const TUTORS = {
-    lia: { name: 'Lía', from: 'Medellín, Colombia', lang: 'es-CO', voice: 'airy', rate: 1, pitch: 1.1, g: 'f', skin: '#e8b38d', hair: '#2e1a12', style: 'curls', shirt: '#f0643c', acc: 'hoops',
-      hi: '¡Hola, parce! Soy Lía', ok: ['¡Qué chévere!', '¡Uy, qué bacano!', '¡Eso, súper!'], bio: 'Paisa, toca cumbia y pop acústico. Paciente y muy alegre.' },
-    vale: { name: 'Valentina', from: 'Guadalajara, México', lang: 'es-MX', voice: 'glassy', rate: 1, pitch: 1.12, g: 'f', skin: '#c98a60', hair: '#1f130d', style: 'braid', shirt: '#7a52e6', acc: 'flower',
-      hi: '¡Hola! Soy Vale', ok: ['¡Qué padre!', '¡Órale, muy bien!', '¡Te quedó padrísimo!'], bio: 'Creció con mariachi y ama el pop alternativo. Muy detallista.' },
-    cami: { name: 'Camila', from: 'Buenos Aires, Argentina', lang: 'es-AR', voice: 'buttery', rate: 1, pitch: 1.05, g: 'f', skin: '#f3d0b5', hair: '#a0522d', style: 'bangs', shirt: '#13a596', acc: 'glasses',
-      hi: '¡Hola! Soy Cami', ok: ['¡Bárbaro!', '¡Genial, che!', '¡Qué groso!'], bio: 'Rock nacional y folk. Te explica la teoría con calma.' },
-    mateo: { name: 'Mateo', from: 'Ciudad de México', lang: 'es-MX', voice: 'rounded', rate: 1, pitch: 0.95, g: 'm', skin: '#d29a70', hair: '#21150e', style: 'beanie', shirt: '#2a68dd', acc: 'beanie',
-      hi: '¡Qué onda! Soy Mateo', ok: ['¡Está padrísimo!', '¡Órale, qué nivel!', '¡Muy bien, carnal!'], bio: 'Rockero y fan del blues. Te reta con cariño.' },
-    santi: { name: 'Santiago', from: 'Cali, Colombia', lang: 'es-CO', voice: 'rounded', rate: 1.02, pitch: 0.92, g: 'm', skin: '#8c5a3a', hair: '#140c08', style: 'curlyshort', shirt: '#e8a12a', acc: 'beard',
-      hi: '¡Qué más, pues! Soy Santi', ok: ['¡Parce, qué nivel!', '¡Eso, mi rey!', '¡Uy, qué sabroso sonó!'], bio: 'Salsero de corazón y guitarrista de vallenato. Pura buena energía.' },
-    diego: { name: 'Diego', from: 'Santiago, Chile', lang: 'es-CL', voice: 'buttery', rate: 1, pitch: 0.97, g: 'm', skin: '#efc39d', hair: '#6b4a2b', style: 'wavy', shirt: '#33845a', acc: 'stubble',
-      hi: '¡Hola! Soy Diego', ok: ['¡Bacán!', '¡Filete, quedó perfecto!', '¡Seco, muy bien!'], bio: 'Fingerstyle y trova. Te enseña a tocar con sensibilidad.' },
-    ari: { name: 'Ari', from: 'Lima, Perú', lang: 'es-PE', voice: 'glassy', rate: 1, pitch: 1, g: 'n', skin: '#b97f58', hair: 'var(--sec)', style: 'undercut', shirt: '#cc2f86', acc: 'earring',
-      hi: '¡Hola! Soy Ari', ok: ['¡Chévere!', '¡Qué bacán!', '¡Lo hiciste increíble!'], bio: 'Indie, K-pop y producción. Creativo y muy paciente.' }
+    lia: { vibe: 'Voz alegre', name: 'Lía', from: 'Medellín, Colombia', lang: 'es-CO', voice: 'airy', rate: 1, pitch: 1.12, g: 'f', skin: '#e8b38d', hair: '#2e1a12', style: 'curls', shirt: '#f0643c', acc: 'hoops',
+      hi: '¡Hola! Soy Lía', ok: ['¡Muy bien!', '¡Excelente, así se hace!', '¡Eso es, sigue así!'], bio: 'Toca cumbia y pop acústico. Paciente y muy alegre.' },
+    vale: { vibe: 'Voz dulce', name: 'Valentina', from: 'Guadalajara, México', lang: 'es-MX', voice: 'glassy', rate: 1.05, pitch: 1.22, g: 'f', skin: '#c98a60', hair: '#1f130d', style: 'long', shirt: '#7a52e6', acc: 'flower',
+      hi: '¡Hola! Soy Valentina', ok: ['¡Qué bien suena!', '¡Muy bien hecho!', '¡Te quedó precioso!'], bio: 'Creció con mariachi y ama el pop alternativo. Muy detallista.' },
+    cami: { vibe: 'Voz tranquila', name: 'Camila', from: 'Buenos Aires, Argentina', lang: 'es-AR', voice: 'buttery', rate: 0.95, pitch: 1.02, g: 'f', skin: '#f3d0b5', hair: '#a0522d', style: 'bangs', shirt: '#13a596', acc: 'glasses',
+      hi: '¡Hola! Soy Camila', ok: ['¡Genial!', '¡Muy bien!', '¡Eso sonó hermoso!'], bio: 'Rock y folk. Te explica la teoría con calma.' },
+    mateo: { vibe: 'Voz enérgica', name: 'Mateo', from: 'Ciudad de México', lang: 'es-MX', voice: 'rounded', rate: 1.03, pitch: 0.88, g: 'm', skin: '#d29a70', hair: '#21150e', style: 'beanie', shirt: '#2a68dd', acc: 'beanie',
+      hi: '¡Hola! Soy Mateo', ok: ['¡Buenísimo!', '¡Qué buen nivel!', '¡Muy bien!'], bio: 'Rockero y fan del blues. Te reta con cariño.' },
+    santi: { vibe: 'Voz grave', name: 'Santiago', from: 'Cali, Colombia', lang: 'es-CO', voice: 'rounded', rate: 0.97, pitch: 0.8, g: 'm', skin: '#8c5a3a', hair: '#140c08', style: 'curlyshort', shirt: '#e8a12a', acc: 'beard',
+      hi: '¡Hola! Soy Santiago', ok: ['¡Excelente!', '¡Así se hace!', '¡Qué bien sonó!'], bio: 'Salsa de corazón y guitarra de vallenato. Siempre con buena energía.' },
+    diego: { vibe: 'Voz serena', name: 'Diego', from: 'Santiago, Chile', lang: 'es-CL', voice: 'buttery', rate: 0.93, pitch: 0.94, g: 'm', skin: '#efc39d', hair: '#6b4a2b', style: 'wavy', shirt: '#33845a', acc: 'stubble',
+      hi: '¡Hola! Soy Diego', ok: ['¡Perfecto!', '¡Muy bien!', '¡Impecable!'], bio: 'Fingerstyle y trova. Te enseña a tocar con sensibilidad.' },
+    ari: { vibe: 'Voz juvenil', name: 'Ari', from: 'Lima, Perú', lang: 'es-PE', voice: 'airy', rate: 1.06, pitch: 1.04, g: 'n', skin: '#b97f58', hair: 'var(--sec)', style: 'undercut', shirt: '#cc2f86', acc: 'earring',
+      hi: '¡Hola! Soy Ari', ok: ['¡Increíble!', '¡Muy bien!', '¡Lo hiciste genial!'], bio: 'Indie, K-pop y producción. Creativo y muy paciente.' }
   };
   function tutorSVG(id = 'lia', mood = 'happy', cls = 'tutor') {
     const t = TUTORS[id] || TUTORS.lia, H = t.hair, K = t.skin;
@@ -48,9 +48,9 @@
       case 'curls':
         back = circ([[34, 50, 15], [30, 68, 13], [86, 50, 15], [90, 68, 13], [40, 34, 15], [60, 27, 17], [80, 34, 15], [33, 85, 11], [87, 85, 11], [28, 80, 9], [92, 80, 9]]);
         front = CAP + circ([[39, 49, 5.5], [45, 42, 6.5], [53, 38, 6.5], [61, 37, 6.5], [69, 38.5, 6.5], [76, 42, 6.5], [81, 49, 5.5]]); break;
-      case 'braid':
-        back = `<path d="M34 62C30 35 44 24 60 24S90 35 86 62L88 90H32Z" fill="${H}"/>` + circ([0, 1, 2, 3, 4].map(i => [87 + (i % 2) * 2.5, 66 + i * 8, 5.6]));
-        front = CAP + `<path d="M58 30C57 35 57 39 58 43" stroke="${K}" stroke-width="1.6" fill="none" opacity=".7"/>`; break;
+      case 'long':
+        back = `<path d="M33 60C29 36 44 25 60 25S91 36 87 60L90 96C84 100 76 98 72 94L74 62H46L48 94C44 98 36 100 30 96Z" fill="${H}"/>`;
+        front = `<path d="M35.5 58C34 37 46 29 60 29S86 37 84.5 58C80 49 72 43 62 41C60 44 57 47 52 49C45 51 39 54 35.5 58Z" fill="${H}"/><path d="M62 31C61 35 61.5 38 62 41" stroke="${K}" stroke-width="1.4" fill="none" opacity=".55"/>`; break;
       case 'bangs':
         back = `<path d="M31 78C25 40 42 24 60 24S95 40 89 78L83 82V56H37V82Z" fill="${H}"/>`;
         front = `<path d="M35.5 56C35 38 46 30 60 30S85 38 84.5 56C77 50 69 51 60 51S43 50 35.5 56Z" fill="${H}"/>`; break;
@@ -70,7 +70,7 @@
     if (t.acc === 'hoops') acc = `<circle cx="35.5" cy="72" r="3.4" fill="none" stroke="#f2c14e" stroke-width="2"/><circle cx="84.5" cy="72" r="3.4" fill="none" stroke="#f2c14e" stroke-width="2"/>`;
     if (t.acc === 'flower') acc = `<g transform="translate(80 38)">${[0, 72, 144, 216, 288].map(a => `<ellipse rx="3.4" ry="5.5" transform="rotate(${a}) translate(0 -4)" fill="#ff6f91"/>`).join('')}<circle r="2.6" fill="#ffd166"/></g>`;
     if (t.acc === 'glasses') acc = `<g fill="rgba(255,255,255,.25)" stroke="#3a2a2a" stroke-width="2"><circle cx="50" cy="63" r="7.5"/><circle cx="70" cy="63" r="7.5"/></g><path d="M57.5 63h5" stroke="#3a2a2a" stroke-width="2"/>`;
-    if (t.acc === 'beard') fur = `<path d="M37 64c1 18 11 29 23 29s22-11 23-29c-4 7-7 10-11 11-4-3-8-4-12-4s-8 1-12 4c-4-1-7-4-11-11z" fill="${H}"/><path d="M50 79q10-5 20 0q-10 4-20 0z" fill="${H}"/>`;
+    if (t.acc === 'beard') fur = `<path d="M37 66c1 16 10 25 23 25s22-9 23-25c-2 8-6 13-10 15-3-5-7-7-13-7s-10 2-13 7c-4-2-8-7-10-15z" fill="${H}" opacity=".9"/><path d="M50 77.5q10-4.5 20 0" stroke="${H}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
     if (t.acc === 'stubble') fur = `<path d="M41 70c3 14 11 20 19 20s16-6 19-20c-4 6-10 8-19 8s-15-2-19-8z" fill="${H}" opacity=".28"/>`;
     if (t.acc === 'earring') acc = `<circle cx="84.5" cy="73" r="2.6" fill="var(--acc)"/>`;
     const eyes = mood === 'cheer' ? `<path d="M45 64q5-6 10 0M65 64q5-6 10 0" stroke="#24150f" stroke-width="3" fill="none" stroke-linecap="round"/>` :
@@ -82,11 +82,10 @@
     return `<svg class="${cls} m-${mood}" viewBox="0 0 120 120" role="img" aria-label="${esc(t.name)}, tu tutor">
       <circle cx="60" cy="60" r="58" fill="var(--soft)"/>
       <g class="tb">
-      <g class="gt"><g transform="rotate(-28 98 40)"><rect x="93" y="8" width="10" height="70" rx="3" fill="#c98a5b"/><rect x="90" y="2" width="16" height="16" rx="4" fill="#6b3f26"/>${[0, 1, 2].map(i => `<circle cx="88" cy="${6 + i * 5}" r="1.8" fill="#e6e1d8"/><circle cx="108" cy="${6 + i * 5}" r="1.8" fill="#e6e1d8"/>`).join('')}</g></g>
-      ${back}
       <path d="M22 122c2-22 18-32 38-32s36 10 38 32z" fill="${t.shirt}"/><path d="M50 90l10 10 10-10" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.5"/>
+      <path class="strap" d="M33 100L42 95L84 124H70Z" fill="#000" opacity=".22"/><g class="tpk" transform="translate(52 104) rotate(-18)"><path d="M0-6C4-6 6-4 6-1C6 3 2 7 0 8C-2 7-6 3-6-1C-6-4-4-6 0-6Z" fill="var(--acc)" stroke="#fff" stroke-width="1.4"/></g>
       <rect x="53" y="80" width="14" height="14" rx="6" fill="${K}"/>
-      <g class="hd"><ellipse cx="35" cy="66" rx="4" ry="6" fill="${K}"/><ellipse cx="85" cy="66" rx="4" ry="6" fill="${K}"/>
+      <g class="hd">${back}<ellipse cx="35" cy="66" rx="4" ry="6" fill="${K}"/><ellipse cx="85" cy="66" rx="4" ry="6" fill="${K}"/>
       <ellipse cx="60" cy="62" rx="24" ry="27" fill="${K}"/><ellipse cx="60" cy="88" rx="14" ry="3" fill="#000" opacity=".06"/>${fur}${front}${eyes}${brows}
       <circle cx="44" cy="73" r="4.5" fill="#ff7a7a" opacity=".3"/><circle cx="76" cy="73" r="4.5" fill="#ff7a7a" opacity=".3"/>
       <g class="mouth">${mouth}</g>${acc}</g></g>

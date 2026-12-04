@@ -26,7 +26,7 @@
       Store.writing = true; try { await Store.remote.set(JSON.parse(JSON.stringify(S))); } catch (e) { console.warn('nube', e); }
       Store.writing = false; if (Store.pending) { Store.pending = false; Store.flush(); }
     },
-    adopt(d) { if (d && d.updatedAt > (S.updatedAt || 0)) { S = norm(d); Store.saveLocal(); return true; } return false; }
+    adopt(d) { const has = x => !!(x && x.profile && x.profile.name); if (d && ((has(d) && !has(S)) || (d.updatedAt > (S.updatedAt || 0) && (has(d) || !has(S))))) { S = norm(d); Store.saveLocal(); return true; } return false; }
   };
   async function initClaude() {
     if (!IN_CLAUDE) return;
@@ -52,13 +52,17 @@
       const v = '10.12.2', load = n => new Promise((res, rej) => { const s = document.createElement('script'); s.src = `https://www.gstatic.com/firebasejs/${v}/${n}.js`; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
       try { for (const n of ['firebase-app-compat', 'firebase-auth-compat', 'firebase-firestore-compat']) await load(n); } catch (e) { return; }
       firebase.initializeApp(CONFIG.firebase); FB.auth = firebase.auth(); FB.db = firebase.firestore(); FB.ready = true;
+      let done; FB.loaded = new Promise(r => done = r);
       FB.auth.onAuthStateChanged(async u => {
-        FB.user = u; if (!u) { Store.remote = null; return; }
+        FB.user = u; if (!u) { Store.remote = null; done(); return; }
         const ref = FB.db.collection('cuerda_users').doc(u.uid); Store.remote = { set: d => ref.set(d) }; caps.cloud = u.email || 'Google';
-        try { const snap = await ref.get(); if (snap.exists) Store.adopt(snap.data()); else Store.flush(); } catch (e) { }
+        try { const snap = await ref.get(); if (snap.exists) Store.adopt(snap.data()); else if (S.profile && S.profile.name) Store.flush(); } catch (e) { }
+        done(); FB.loaded = Promise.resolve();
         render();
       });
     },
+    // Espera a que se cargue la cuenta: si ya existía, la persona entra directo sin repetir la bienvenida.
+    async synced(u) { const uid = u && u.user && u.user.uid; for (let i = 0; i < 40 && FB.user && uid && FB.user.uid !== uid; i++) await new Promise(r => setTimeout(r, 100)); try { await Promise.race([FB.loaded, new Promise(r => setTimeout(r, 8000))]); } catch (e) { } const ref = FB.user && FB.db.collection('cuerda_users').doc(FB.user.uid); if (ref) { try { const snap = await ref.get(); if (snap.exists) Store.adopt(snap.data()); } catch (e) { } } return !!(S.profile && S.profile.name); },
     google() { return FB.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); },
     async email(m, p) { try { return await FB.auth.signInWithEmailAndPassword(m, p); } catch (e) { return FB.auth.createUserWithEmailAndPassword(m, p); } },
     out() { return FB.auth && FB.auth.signOut(); }
@@ -76,17 +80,42 @@
   const tutor = () => U.TUTORS[S.settings.tutor] || U.TUTORS.lia;
   function talking(on) { $$('.tutor').forEach(t => t.classList.toggle('talk', on)); }
   const plain = h => String(h).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  // Cada tutor recibe una voz distinta del sistema, del género correcto y lo más cerca posible de su país.
+  const FEM = /(paulina|monica|mónica|helena|sabina|lucia|lucía|elvira|dalia|salome|salomé|camila|valentina|francisca|catalina|female|mujer|laura|marisol|elena|ximena|paloma|soledad|isabela|angelica|angélica|marisa|flo\b|sandy|shelley|renata|beatriz|carmen|larissa|maria|maría|ana\b|sofia|sofía|paola|lupe|andrea|estrella|belkys|karla|valeria|abril|vera|ximena|google español)/i;
+  const MAS = /(jorge|diego|pablo|alvaro|álvaro|juan|carlos|raul|raúl|gonzalo|tomas|tomás|lorenzo|male|hombre|andrés|andres|alex\b|eddy|reed|rocko|enrique|federico|mateo|gerardo|cecilio|emilio|arnau|dario|darío|elias|elías|jose|josé|luciano|nicolas|nicolás|alonso|sebastian|sebastián|santiago|lucas|mario|miguel|antonio|ricardo|rodrigo)/i;
+  const ODD = /(grandma|grandpa|abuel|bad news|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|fred|junior|ralph)/i;
+  const latamRx = /es[-_](mx|co|ar|cl|pe|us|419|ve|uy|ec|bo|py|cr|do|pr|gt|hn|ni|pa|sv|cu)/i;
+  function voiceSex(v) { const n = v.name; if (MAS.test(n)) return 'm'; if (FEM.test(n)) return 'f'; return '?'; }
+  const ELOQ = /^(eddy|flo|reed|rocko|sandy|shelley)\b/i;
+  let vmap = null, vkey = '';
   function pickVoice(t = tutor()) {
     if (!window.speechSynthesis) return null;
-    const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang));
-    const fem = /(paulina|monica|mónica|helena|sabina|lucia|lucía|elvira|dalia|salome|salomé|camila|valentina|francisca|female|mujer|laura|marisol|elena|ximena|paloma|google español de estados)/i;
-    const mas = /(jorge|diego|pablo|alvaro|álvaro|juan|carlos|raul|raúl|gonzalo|tomas|tomás|lorenzo|male|hombre|andrés|andres|jorge|alex)/i;
-    const want = t.g === 'm' ? mas : t.g === 'f' ? fem : null, lang = t.lang.toLowerCase();
-    const same = v => v.lang.toLowerCase().replace('_', '-') === lang;
-    const latam = v => /es-(mx|co|ar|cl|pe|us|419|ve|uy|ec|bo|py|cr|do|pr|gt|hn|ni|pa|sv|cu)/i.test(v.lang.replace('_', '-'));
-    return (want && vs.find(v => same(v) && want.test(v.name))) || vs.find(same) || (want && vs.find(v => latam(v) && want.test(v.name))) || vs.find(latam) || vs[0] || null;
+    const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang) && !ODD.test(v.name));
+    if (!vs.length) return null;
+    const key = vs.map(v => v.name).join('|');
+    if (key !== vkey) { vkey = key; vmap = {}; const used = new Set();
+      const L = v => v.lang.toLowerCase().replace('_', '-');
+      // Reparto: cada tutor toma la mejor voz libre de su género (primero su país, luego Latinoamérica, y las más naturales)
+      for (const [k, tt] of Object.entries(U.TUTORS)) {
+        const score = v => (L(v) === tt.lang.toLowerCase() ? 4 : 0) + (latamRx.test(v.lang) ? 2 : 0) + (/natural|neural|premium|enhanced|mejorad/i.test(v.name) ? 3 : 0) - (ELOQ.test(v.name) ? 2.5 : 0) + (v.localService ? 0.3 : 0);
+        const sexOk = v => tt.g === 'n' ? voiceSex(v) !== '?' : voiceSex(v) === tt.g;
+        const cands = vs.filter(sexOk).sort((a, b) => score(b) - score(a));
+        const any = vs.slice().sort((a, b) => score(b) - score(a));
+        vmap[k] = cands.find(v => !used.has(v.name)) || cands[0] || any.find(v => !used.has(v.name)) || any[0];
+        if (vmap[k]) used.add(vmap[k].name);
+      }
+    }
+    const id = Object.keys(U.TUTORS).find(k => U.TUTORS[k] === t) || 'lia';
+    return vmap[id] || null;
   }
-  if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { };
+  // Si el sistema no tiene una voz del género del tutor, se ajusta el tono para que se note la diferencia.
+  function voicePitch(t, v) {
+    const sx = v ? voiceSex(v) : '?';
+    if (t.g === 'm' && sx !== 'm') return Math.max(0.45, t.pitch * 0.62);
+    if (t.g === 'f' && sx === 'm') return Math.min(2, t.pitch + 0.35);
+    return t.pitch;
+  }
+  if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => { }; }
   function speak(html, tid) {
     const text = plain(html); if (!text || !S.settings.voice) return;
     const t = U.TUTORS[tid] || tutor();
@@ -94,7 +123,7 @@
     if (!window.speechSynthesis) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text), v = pickVoice(t);
-    if (v) u.voice = v; u.lang = v ? v.lang : t.lang; u.rate = S.settings.rate * t.rate; u.pitch = t.pitch;
+    if (v) u.voice = v; u.lang = v ? v.lang : t.lang; u.rate = S.settings.rate * t.rate; u.pitch = voicePitch(t, v);
     u.onstart = () => talking(true); u.onend = u.onerror = () => talking(false);
     speechSynthesis.speak(u);
   }

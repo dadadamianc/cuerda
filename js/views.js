@@ -18,7 +18,7 @@
       <details class="more"><summary>Ver todas las paletas (${Object.keys(TH.T).length})</summary>${fams}</details></div>`;
   }
   function tutorGallery(sel) {
-    return `<div class="tutors">${Object.entries(U.TUTORS).map(([k, t]) => `<div class="tcard ${sel === k ? 'on' : ''}"><button class="tpick" data-tutor-pick="${k}" aria-pressed="${sel === k}">${U.tutorSVG(k, 'happy', 'tutor')}<span><b>${esc(t.name)}</b><small>${esc(t.from)}</small></span></button><p class="small mut">${esc(t.bio)}</p><button class="btn soft sm" data-hear="${k}">${U.icon('speaker')} Oír su voz</button></div>`).join('')}</div>`;
+    return `<div class="tutors">${Object.entries(U.TUTORS).map(([k, t]) => `<div class="tcard ${sel === k ? 'on' : ''}"><button class="tpick" data-tutor-pick="${k}" aria-pressed="${sel === k}">${U.tutorSVG(k, 'happy', 'tutor')}<span><b>${esc(t.name)}</b><small>${esc(t.from)}</small><em class="vibe">${esc(t.vibe || '')}</em></span></button><p class="small mut">${esc(t.bio)}</p><button class="btn soft sm" data-hear="${k}">${U.icon('speaker')} Oír su voz</button></div>`).join('')}</div>`;
   }
 
   // Conectar apps de música (Spotify por conector, o importando lo que exportas/copias de cualquier app)
@@ -71,11 +71,11 @@
     C.SONGS.filter(s => T.artists.some(a => A.low(s.a).includes(A.low(a)))).forEach(s => addS({ t: s.t, a: s.a }));
     T.wish.forEach(addS);
     const isWish = s => T.wish.some(w => A.low(w.t) === A.low(s.t));
-    return `<h3>Géneros que escuchas</h3><p class="small mut">${T.sources.length ? 'Marqué los que vi en tu música. ' : ''}Toca todos los que te gusten.</p>
+    return `<div class="fh"><span class="ic">${U.icon('spark')}</span><div><h3>Géneros que escuchas</h3><p class="small mut">${T.sources.length ? 'Marqué los que vi en tu música. ' : ''}Toca todos los que te gusten.</p></div></div>
       <div class="row gen">${TS.GENRES.map(g => chip('data-genre', g, sel.has(g))).join('')}</div>
-      <h3 style="margin-top:20px">Tus artistas</h3><input class="inp" id="t-q" value="${esc(tasteQ)}" placeholder="Busca un artista (ej. BTS, Morat, Karol G…)" autocomplete="off">
+      <h3 class="th">Tus artistas</h3><input class="inp" id="t-q" value="${esc(tasteQ)}" placeholder="Busca un artista (ej. BTS, Morat, Karol G…)" autocomplete="off">
       <div class="row" style="margin-top:10px">${(q ? found.concat(found.some(x => A.low(x) === q) ? [] : [tasteQ.trim()]) : pool.slice(0, 40)).map(a => chip('data-artist', a, T.artists.some(x => A.low(x) === A.low(a)), (q && !found.includes(a) ? '+ Agregar “' + a + '”' : a))).join('')}</div>
-      <h3 style="margin-top:20px">Canciones que sueñas tocar</h3>
+      <h3 class="th">Canciones que sueñas tocar</h3>
       <p class="small mut">${A.hasAI() ? (songBusy ? 'Buscando canciones de tus artistas…' : 'Te muestro canciones de tus artistas y de lo que más escuchas.') : 'De tu música y de tus artistas.'}</p>
       <div class="row">${songs.slice(0, 40).map(s => `<button class="chip song-chip" data-wish-t="${esc(s.t)}" data-wish-a="${esc(s.a || '')}" aria-pressed="${isWish(s)}">${esc(s.t)}${s.a ? ` <span class="mut">· ${esc(s.a)}</span>` : ''}</button>`).join('') || '<span class="small mut">Elige artistas y aparecerán sus canciones.</span>'}</div>
       ${A.hasAI() ? '<button class="btn soft sm" data-act="more-songs" style="margin-top:10px">' + U.icon('spark') + ' Más canciones de mis artistas</button>' : ''}`;
@@ -141,7 +141,7 @@
         <label class="lab">¿Con qué mano rasgueas?</label><div class="row">${['diestro', 'zurdo'].map(g => chip('data-ob-hand', g, d.hand === g, g === 'diestro' ? 'Derecha' : 'Izquierda')).join('')}</div>
         ${nav('Continuar', d.name.trim().length > 0)}`;
     else if (st === 3) body = `<h2>Elige tu paleta</h2><p class="mut">Cada paleta combina varios colores. Pruébalas: la app cambia al instante.</p>${themeGallery(s.settings.skin, TH.suggest(d.gender, d.orient))}${nav()}`;
-    else if (st === 4) body = `<h2>Elige a tu tutor</h2><p class="mut">Cada uno tiene su voz, su acento y su estilo. Puedes cambiarlo cuando quieras.</p>${tutorGallery(s.settings.tutor)}${nav()}`;
+    else if (st === 4) body = `<h2>Elige a tu tutor</h2><p class="mut">Cada uno tiene su propia voz, su personalidad y su estilo. Puedes cambiarlo cuando quieras.</p>${tutorGallery(s.settings.tutor)}${nav()}`;
     else if (st === 5) body = `<h2>¿Desde dónde arrancamos?</h2>
         <div class="choices">${[['nunca', 'Nunca he tocado', 'Empezamos desde lo más básico'], ['poco', 'He tocado un poquito', 'Conozco 1 o 2 acordes'], ['abiertos', 'Toco canciones con acordes abiertos', 'G, C, D, Em, Am… sin cejilla'], ['cejilla', 'Toco cejilla y algunas escalas', 'Quiero técnica y estilos'], ['avanzado', 'Ya toco bastante', 'Armonía avanzada e improvisación']].map(o => `<button class="choice" data-ob-exp="${o[0]}" aria-pressed="${d.exp === o[0]}"><span><b>${o[1]}</b><small>${o[2]}</small></span></button>`).join('')}</div>
         <label class="lab">¿Qué te gustaría lograr?</label><div class="row">${['Acompañar canciones', 'Cantar y tocar', 'Hacer solos', 'Fingerstyle', 'Componer', 'Un poco de todo'].map(g => chip('data-ob-aim', g, d.aim.includes(g))).join('')}</div>
@@ -175,13 +175,15 @@
       <a class="me" href="#perfil">${U.tutorSVG(S().settings.tutor, 'happy', 'tutor mini')}<span><b>${esc(S().profile.name)}</b><br><span class="mut tiny">${A.plural(st, 'día', 'días')} de racha</span></span></a><a class="ver-l" href="#perfil-novedades">Versión ${VER}</a></aside>
       <main class="main view-in" id="view"><div class="mtop"><span class="brand">${U.logo()}Cuerda</span><a href="#perfil" aria-label="Tu perfil">${U.tutorSVG(S().settings.tutor, 'happy', 'tutor mini')}</a></div>${html}</main><nav class="bottom">${nav.filter((_, i) => i !== 5).join('')}</nav></div>`;
   }
-  function ring(frac) { const r = 54, c = 2 * Math.PI * r; return `<svg viewBox="0 0 132 132"><defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="var(--pri)"/><stop offset="1" stop-color="var(--sec)"/></linearGradient></defs><circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--soft)" stroke-width="14"/>${frac > 0 ? `<circle class="ringv" cx="66" cy="66" r="${r}" fill="none" stroke="url(#rg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${c * Math.min(1, frac)} ${c}"/>` : ''}</svg>`; }
+  function ring(frac) { const r = 54, c = 2 * Math.PI * r; return `<svg viewBox="0 0 132 132"><defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="var(--pri)"/><stop offset="1" stop-color="var(--acc)"/></linearGradient></defs><circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--soft)" stroke-width="14"/>${frac > 0 ? `<circle class="ringv" cx="66" cy="66" r="${r}" fill="none" stroke="url(#rg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${c * Math.min(1, frac)} ${c}"/>` : ''}</svg>`; }
 
   /* ---------- Tarjetas y estantes de canciones ---------- */
   const hue = s => [...s].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+  // Portadas con los colores de la paleta elegida (varían por canción, pero siempre combinan)
+  const tileBg = h => { const c = ['--pri', '--sec', '--acc'][h % 3], k = 22 + (h % 4) * 8; return `linear-gradient(${125 + (h % 5) * 12}deg,var(${c}),color-mix(in oklch,var(${c}),#fff ${k}%))`; };
   function tile(t, a, why) {
     const have = A.findSong(t, a), best = have && S().prog.best[have.id], h = hue(t + a);
-    return `<button class="tile" data-play-t="${esc(t)}" data-play-a="${esc(a || '')}"><span class="art" style="background:linear-gradient(135deg,hsl(${h} 72% 62%),hsl(${(h + 50) % 360} 78% 70%))">${esc((t[0] || '♪').toUpperCase())}<i>${U.icon('play')}</i></span><b>${esc(t)}</b><small>${esc(a || '')}</small>
+    return `<button class="tile" data-play-t="${esc(t)}" data-play-a="${esc(a || '')}"><span class="art" style="background:${tileBg(h)}">${esc((t[0] || '♪').toUpperCase())}<i>${U.icon('play')}</i></span><b>${esc(t)}</b><small>${esc(a || '')}</small>
       <span class="badge ${have ? 'ready' : ''}">${have ? (best ? 'Tu récord ' + best + '%' : 'Lista para tocar') : (A.hasAI() ? '✨ Se prepara sola' : 'Buscar acordes')}</span>${why ? `<em>${esc(why)}</em>` : ''}</button>`;
   }
   function shelf(title, sub, items, id) {
@@ -250,7 +252,7 @@
       <div class="search"><span>${U.icon('music')}</span><input id="sq" class="inp" value="${esc(searchQ)}" placeholder="Busca una canción o un artista…" autocomplete="off"><button class="btn sm" data-act="go-search">Tocar</button><div class="sugg" id="sugg"></div></div>
       ${(S().mySongs || []).length ? shelf('Preparadas para ti', 'Ya las tienes listas', S().mySongs.slice().reverse().map(s => tile(s.t, s.a))) : ''}
       <div class="shelves">${shelves(18)}</div>
-      <h3 style="margin-top:26px">Explora por género</h3><div class="row">${[...new Set(C.SONGS.flatMap(s => s.g))].map(g => `<button class="chip" data-genre-browse="${esc(g)}">${esc(g)}</button>`).join('')}</div><div id="gb" style="margin-top:12px"></div>
+      <h3 class="th" style="margin-top:30px">Explora por género</h3><p class="small mut">Toca un género para ver sus canciones.</p><div class="row gen">${[...new Set(C.SONGS.flatMap(s => s.g))].map(g => `<button class="chip" data-genre-browse="${esc(g)}">${esc(g)}</button>`).join('')}</div><div id="gb" style="margin-top:12px"></div>
       <p class="small mut" style="margin-top:22px">¿Tienes los acordes de una canción en otra página? <button class="linkb" data-act="paste-open">Pégalos aquí</button>.</p>`);
     paintSugg(); A.refreshRecs();
   }
@@ -317,7 +319,7 @@
     shell('perfil', `<h1>${esc(p.name)} ${p.user ? `<span class="mut handle">${esc(p.user.startsWith('@') ? p.user : '@' + p.user)}</span>` : ''}</h1>
       <p class="mut">${A.caps.cloud ? 'Tu progreso se guarda en ' + esc(A.caps.cloud) + '.' : 'Tu progreso se guarda en este dispositivo.'}</p>
       <div class="tabs">${[['musica', 'Mi música'], ['ia', 'Mi IA'], ['tutor', 'Tutor'], ['diseno', 'Diseño'], ['cuenta', 'Cuenta y ajustes'], ['novedades', 'Novedades']].map(x => `<a class="chip" href="#perfil-${x[0]}" aria-pressed="${(sub || 'musica') === x[0]}">${x[1]}</a>`).join('')}</div>
-      ${(sub || 'musica') === 'musica' ? `<section class="card"><h2>Conecta tu música</h2><p class="small mut">Trae lo que escuchas desde cualquier app. Puede ser otra cuenta y otro correo distintos a los de Cuerda.</p><div id="mc">${musicConnect()}</div></section><section class="card" style="margin-top:16px"><div id="tp">${tastePicker()}</div></section>` : ''}
+      ${(sub || 'musica') === 'musica' ? `<section class="card feat"><div class="fh"><span class="ic">${U.icon('music')}</span><div><h2>Conecta tu música</h2><p class="small mut">Trae lo que escuchas desde cualquier app. Puede ser otra cuenta y otro correo distintos a los de Cuerda.</p></div></div><div id="mc">${musicConnect()}</div></section><section class="card feat" style="margin-top:16px"><div id="tp">${tastePicker()}</div></section>` : ''}
       ${sub === 'ia' ? `<section class="card"><h2>Tu propia IA</h2><p class="mut">Conecta la IA que prefieras para que Cuerda prepare canciones completas, te recomiende música y responda tus preguntas.</p><div id="aip">${aiPanel()}</div></section>` : ''}
       ${sub === 'tutor' ? `<section class="card"><h2>Tu tutor</h2>${tutorGallery(s.settings.tutor)}<label class="switch">Voz del tutor<input type="checkbox" id="set-voice" ${s.settings.voice ? 'checked' : ''}></label><label class="lab" for="set-rate">Velocidad de la voz</label><input type="range" id="set-rate" min="0.7" max="1.3" step="0.05" value="${s.settings.rate}"></section>` : ''}
       ${sub === 'diseno' ? `<section class="card"><h2>Tu paleta</h2>${themeGallery(s.settings.skin, TH.suggest(p.gender, p.orient))}</section>` : ''}
@@ -384,7 +386,7 @@
     const a = document.createElement('div'); a.className = 'msg bot typing'; a.innerHTML = '<i></i><i></i><i></i>'; box.appendChild(a); box.scrollTop = 1e6;
     const l = LES[Math.min(A.curIndex(), LES.length - 1)], t = A.tutor();
     let ans = null;
-    if (A.hasAI()) ans = await A.ai(`Eres ${t.name}, tutor${t.g === 'f' ? 'a' : ''} de guitarra acústica de ${t.from}, cálid${t.g === 'f' ? 'a' : 'o'} y motivador${t.g === 'f' ? 'a' : ''}, dentro de la app "Cuerda". Habla en español con el estilo de tu país (usa con naturalidad expresiones como: ${t.ok.join(', ')}). Responde breve (máximo 110 palabras), concreto y práctico, en texto plano sin markdown. Nunca reproduzcas letras de canciones. El estudiante se llama ${S().profile.name}, va en la lección "${l.title}" (nivel ${l.lvl}: ${C.LEVELS[l.lvl - 1].name}). Conversación previa: ${chat.slice(-6, -1).map(m => (m[0] === 'me' ? 'Estudiante: ' : 'Tú: ') + m[1]).join(' | ')}. Pregunta: ${q}`, false, 'quick');
+    if (A.hasAI()) ans = await A.ai(`Eres ${t.name}, tutor${t.g === 'f' ? 'a' : ''} de guitarra acústica de ${t.from}, cálid${t.g === 'f' ? 'a' : 'o'} y motivador${t.g === 'f' ? 'a' : ''}, dentro de la app "Cuerda". Habla en un español latinoamericano claro, amable y neutro, sin jerga ni modismos regionales (nada de palabras como parce, che, carnal, órale o similares). Responde breve (máximo 110 palabras), concreto y práctico, en texto plano sin markdown. Nunca reproduzcas letras de canciones. El estudiante se llama ${S().profile.name}, va en la lección "${l.title}" (nivel ${l.lvl}: ${C.LEVELS[l.lvl - 1].name}). Conversación previa: ${chat.slice(-6, -1).map(m => (m[0] === 'me' ? 'Estudiante: ' : 'Tú: ') + m[1]).join(' | ')}. Pregunta: ${q}`, false, 'quick');
     if (!ans) { const hit = C.FAQ.find(f => f[0].test(q.toLowerCase())); ans = hit ? hit[1] : 'Buena pregunta. Repasa la lección actual con calma, toca despacio con el metrónomo y escucha cada cuerda. Si es sobre un acorde, ábrelo en Herramientas → Acordes para verlo y oírlo.'; }
     a.classList.remove('typing'); a.textContent = ans; chat.push(['bot', ans]); box.scrollTop = 1e6; A.speak(ans);
   }
@@ -457,6 +459,13 @@
     const go = () => { el.classList.add('out'); setTimeout(() => el.remove(), 600); };
     el.onclick = go; setTimeout(go, matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 2100);
   }
+  async function obAfterLogin(r) {
+    const b = root.querySelector('.onb .form'); if (b) b.classList.add('busy');
+    A.toast('Buscando tu cuenta…', 1800);
+    const back = await A.FB.synced(r);
+    if (back) { OB.step = 0; if (window.Themes) Themes.apply(S().settings.skin); A.toast('¡Qué bueno verte de nuevo, ' + S().profile.name + '! Todo tu progreso está aquí.', 3500); location.hash = '#inicio'; render(); return; }
+    if (b) b.classList.remove('busy'); OB.step++; onboarding();
+  }
   function render() {
     TH.apply(S().settings.skin); splash();
     if (window.Player && window.Player.active) return;
@@ -475,8 +484,8 @@
       obCollect();
       if (ds.ob === 'next') { if (OB.step >= N - 1) return obFinish(); OB.step++; onboarding(); if (OB.step === 4) A.speak('Elige quién te acompaña. Toca “Oír su voz” para conocerlos.'); if (OB.step === 6) A.speak('Conecta la app donde escuchas música, así aprendes con tus canciones.'); window.scrollTo(0, 0); }
       else if (ds.ob === 'back') { OB.step = Math.max(0, OB.step - 1); onboarding(); }
-      else if (ds.ob === 'google') { try { await A.FB.google(); OB.step++; onboarding(); } catch (err) { A.toast('No se pudo entrar con Google.'); } }
-      else if (ds.ob === 'email') { const m = $('#ob-mail').value.trim(), p = $('#ob-pass').value; if (!m || p.length < 6) return A.toast('Escribe tu correo y una contraseña de 6 o más caracteres.'); try { await A.FB.email(m, p); OB.step++; onboarding(); } catch (err) { A.toast('No se pudo entrar: revisa el correo y la contraseña.'); } }
+      else if (ds.ob === 'google') { let r; try { r = await A.FB.google(); } catch (err) { return A.toast('No se pudo entrar con Google.'); } obAfterLogin(r); }
+      else if (ds.ob === 'email') { const m = $('#ob-mail').value.trim(), p = $('#ob-pass').value; if (!m || p.length < 6) return A.toast('Escribe tu correo y una contraseña de 6 o más caracteres.'); let r; try { r = await A.FB.email(m, p); } catch (err) { return A.toast('No se pudo entrar: revisa el correo y la contraseña.'); } obAfterLogin(r); }
       return;
     }
     const d = OB.d;
@@ -487,8 +496,8 @@
     if (ds.obAim) { d.aim = d.aim.includes(ds.obAim) ? d.aim.filter(x => x !== ds.obAim) : d.aim.concat(ds.obAim); return onboarding(); }
     if (ds.obGoal) { d.goal = +ds.obGoal; return onboarding(); }
     if (ds.themePick) { S().settings.skin = ds.themePick; A.save(); TH.apply(ds.themePick); const tg = $('#tg'), d2 = OB.d, p = S().profile || {}; if (tg) { const open = tg.querySelector('details') && tg.querySelector('details').open; tg.outerHTML = themeGallery(ds.themePick, TH.suggest(p.gender || d2.gender, p.orient || d2.orient)); if (open) $('#tg details').open = true; } return; }
-    if (ds.tutorPick) { S().settings.tutor = ds.tutorPick; A.save(); const t = U.TUTORS[ds.tutorPick]; A.speak(`${t.hi}. ${t.ok[0]} Vamos a tocar juntos.`, ds.tutorPick); if (root.querySelector('.onb')) onboarding(); else viewProfile('tutor'); return; }
-    if (ds.hear) { const t = U.TUTORS[ds.hear]; A.speak(`${t.hi}, de ${t.from}. ${t.ok[1]} ¿Listo para tocar?`, ds.hear); return; }
+    if (ds.tutorPick) { S().settings.tutor = ds.tutorPick; A.save(); const t = U.TUTORS[ds.tutorPick]; A.speak(`${t.hi}. Vamos a tocar juntos.`, ds.tutorPick); if (root.querySelector('.onb')) onboarding(); else viewProfile('tutor'); return; }
+    if (ds.hear) { const t = U.TUTORS[ds.hear]; A.speak(`${t.hi}, de ${t.from}. ¿Tocamos juntos?`, ds.hear); return; }
     if (ds.app) { musicSel = musicSel === ds.app ? null : ds.app; refresh(); const ta = $('#m-paste'); if (ta) ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     if (ds.genre) { const T = S().taste, g = ds.genre; T.genres = T.genres.includes(g) ? T.genres.filter(x => x !== g) : T.genres.concat(g); T.recs = null; A.save(); refresh(); return; }
     if (ds.artist) { const T = S().taste, a = ds.artist.trim(); if (!a) return; const has = T.artists.some(x => A.low(x) === A.low(a)); T.artists = has ? T.artists.filter(x => A.low(x) !== A.low(a)) : T.artists.concat(a); tasteQ = ''; T.recs = null; A.save(); refresh(); if (!has) { clearTimeout(window._ast); window._ast = setTimeout(loadArtistSongs, 1200); } return; }
@@ -536,5 +545,5 @@
   document.addEventListener('change', e => { if (e.target.id === 'set-voice') { S().settings.voice = e.target.checked; if (!e.target.checked) A.hush(); A.save(); } if (e.target.id === 'm-file' && e.target.files.length) musicFiles([...e.target.files]); });
   document.addEventListener('submit', e => { if (e.target.id === 'askf') { e.preventDefault(); const q = $('#ask').value.trim(); if (q) { $('#ask').value = ''; ask(q); } } });
 
-  window.Views = { render, noAI, fab, spotifySetup };
+  window.Views = { render, noAI, fab, spotifySetup, _ob: (n) => { OB.step = n; onboarding(); } };
 }
