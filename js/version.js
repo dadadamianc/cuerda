@@ -1,9 +1,12 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_BUILD = 'ed7f1f2818';
-window.CUERDA_VERSION = '1.5.4';
+window.CUERDA_BUILD = '4d8f9bbf36';
+window.CUERDA_VERSION = '1.5.5';
 window.CUERDA_CHANGES = [
+  ['1.5.5', 'Ajustes', [
+    'La IA espera sola cuando hay límite por minuto, sigue sin búsqueda web si tu plan no la permite y explica claramente los límites diarios.'
+  ]],
   ['1.5.4', 'Ajustes', [
     'Letra con acordes al tocar, pista instrumental, calendario de práctica, IA que cambia sola de modelo, herramientas con animación y actualizaciones automáticas.'
   ]],

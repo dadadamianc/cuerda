@@ -8,7 +8,7 @@
       steps: ['Entra a Google AI Studio con tu cuenta de Google.', 'Toca “Create API key” (Crear clave de API).', 'Copia la clave y pégala aquí.'],
       pref: [/^gemini-[\d.]+-flash-lite$/, /^gemini-[\d.]+-flash-lite/, /^gemini-[\d.]+-flash$/, /gemini-[\d.]+-flash/, /gemini/],
       // Aproximado: cuántas canciones al día y cuánto tarda cada una
-      est: { day: 'Gratis: unas 400 canciones al día con Flash-Lite (solo unas 15 con Flash, que es más lento).', secs: 20 } },
+      est: { day: 'Gratis: unas 400 canciones al día con Flash-Lite (con Flash serían solo unas 15). Cuerda usa Flash-Lite.', secs: 20 } },
     openrouter: { name: 'OpenRouter', free: true, how: 'Una cuenta para muchas IAs; tiene modelos gratis.', get: 'https://openrouter.ai/keys',
       steps: ['Crea una cuenta gratis en OpenRouter.', 'Ve a “Keys” y crea una clave.', 'Pégala aquí: uso un modelo gratis si hay disponible.'],
       pref: [/:free$/],
@@ -42,6 +42,15 @@
     try { return await fetch(url, Object.assign({}, opts, { signal: ac.signal })); }
     catch (e) { throw Object.assign(new Error(e.name === 'AbortError' ? 'tiempo' : 'red'), { status: e.name === 'AbortError' ? 408 : 0 }); }
     finally { clearTimeout(t); }
+  }
+  // Lee el detalle del error: ¿límite por minuto o por día? ¿cuántos segundos esperar?
+  async function errR(who, r) {
+    let body = ''; try { body = await r.text(); } catch (e) { }
+    const e = Object.assign(new Error(who + ' ' + r.status), { status: r.status, body: body.slice(0, 600) });
+    const m = /retryDelay"?\s*:\s*"?(\d+(?:\.\d+)?)s/.exec(body) || /try again in (\d+(?:\.\d+)?)s/i.exec(body); if (m) e.retry = Math.ceil(+m[1]);
+    e.kind = /PerDay|per day|daily/i.test(body) ? 'day' : /PerMinute|per minute|rate/i.test(body) ? 'minute' : '';
+    e.search = /search|grounding/i.test(body);
+    return e;
   }
   const err = (who, r) => Object.assign(new Error(who + ' ' + r.status), { status: r.status });
   const RETRY = s => s === 408 || s === 429 || s === 500 || s === 502 || s === 503 || s === 504 || s === 0;
@@ -101,15 +110,17 @@
       // Con búsqueda en Google (grounding) la IA consulta los acordes reales en la web
       const body = (t, srch) => { const g2 = Object.assign({}, gc, t ? { thinkingConfig: t } : {}); if (srch) delete g2.responseMimeType; const b = { contents: [{ role: 'user', parts: [{ text: p }] }], generationConfig: g2 }; if (srch) b.tools = [{ google_search: {} }]; return JSON.stringify(b); };
       const post = (t, srch) => fetchT(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body(t, srch) }, ms);
-      let r = await post(think, o.search);
-      if (r.status === 400 && o.search) r = await post(think, false);
+      const noS = (() => { try { return localStorage.getItem('cuerda.nosearch') === new Date().toISOString().slice(0, 10); } catch (e) { return false; } })();
+      let r = await post(think, o.search && !noS);
+      // Si la búsqueda en Google no está disponible en tu plan (o llegó a su límite), seguimos sin ella
+      if (!r.ok && o.search && !noS && r.status !== 401) { try { localStorage.setItem('cuerda.nosearch', new Date().toISOString().slice(0, 10)); } catch (e) { } r = await post(think, false); }
       if (r.status === 400 && think) r = await post(null, false);
-      if (!r.ok) throw err('gemini', r);
+      if (!r.ok) throw await errR('gemini', r);
       const j = await r.json(); text = ((j.candidates || [])[0] || {}).content ? j.candidates[0].content.parts.map(x => x.text || '').join('') : '';
     } else if (c.provider === 'claude') {
       const r = await fetchT('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
         body: JSON.stringify({ model: c.model, max_tokens: 4000, messages: [{ role: 'user', content: p }] }) }, ms);
-      if (!r.ok) throw err('claude', r);
+      if (!r.ok) throw await errR('claude', r);
       text = ((await r.json()).content || []).map(x => x.text || '').join('');
     } else {
       const body = { model: c.model, messages: [{ role: 'user', content: p }], temperature: json ? 0.4 : 0.7 };
@@ -118,7 +129,7 @@
       if (c.provider === 'openrouter') { h['HTTP-Referer'] = location.origin; h['X-Title'] = 'Cuerda'; }
       let r = await fetchT(OAI[c.provider] + '/chat/completions', { method: 'POST', headers: h, body: JSON.stringify(body) }, ms);
       if (!r.ok && r.status === 400 && body.response_format) { delete body.response_format; r = await fetchT(OAI[c.provider] + '/chat/completions', { method: 'POST', headers: h, body: JSON.stringify(body) }, ms); }
-      if (!r.ok) throw err(c.provider, r);
+      if (!r.ok) throw await errR(c.provider, r);
       const j = await r.json(); text = (((j.choices || [])[0] || {}).message || {}).content || '';
     }
     if (!text.trim()) throw Object.assign(new Error('vacío'), { status: 500 });
@@ -148,6 +159,11 @@
       } catch (e) {
         last = e;
         if (e.status === 401 || (e.status === 403 && c.provider !== 'gemini')) throw e; // clave inválida: cambiar de modelo no sirve
+        if (e.status === 429 && e.kind !== 'day' && (e.retry || 0) <= 60 && !o.waited) {
+          // Límite por minuto: esperamos lo que pide el proveedor y repetimos con el mismo modelo
+          const w = Math.max(5, e.retry || 20); o.onWait && o.onWait(w); await new Promise(r => setTimeout(r, w * 1000)); o.waited = true;
+          try { const out = await one(prompt, json, Object.assign({}, c, { model: tries[i] }), ms, o); if (!cfgIn) { const s2 = get(); if (s2 && s2.model !== tries[i]) { s2.model = tries[i]; set(s2); } } return out; } catch (e2) { last = e2; }
+        }
         if (i === 0 && (e.status === 503 || e.status === 500)) { await new Promise(r => setTimeout(r, 1000)); try { const out = await one(prompt, json, Object.assign({}, c, { model: tries[0] }), ms, o); return out; } catch (e2) { last = e2; } }
       }
     }
@@ -158,7 +174,7 @@
     const s = e && e.status;
     if (s === 401 || s === 403) return 'La clave no es válida o no tiene permiso. Revisa que la copiaste completa.';
     if (s === 400) return 'El proveedor rechazó la clave o el modelo. Revisa la clave.';
-    if (s === 429) return 'Llegaste al límite de tu plan por ahora. Espera un rato e inténtalo de nuevo.';
+    if (s === 429) return e.kind === 'day' ? 'Tu plan gratis llegó al límite de hoy en todos los modelos que probé. Se renueva a medianoche (hora del Pacífico, 3 a. m. en Colombia). Si quieres seguir hoy, conecta otra IA gratis como Groq u OpenRouter.' : 'Tu IA pide esperar un momento (límite por minuto). Inténtalo de nuevo en un minuto.';
     if (s === 408) return 'La IA tardó demasiado en responder. Inténtalo de nuevo en un momento.';
     if (s === 500 || s === 502 || s === 503 || s === 504) return 'Los servidores de tu IA están saturados en este momento (no es tu clave). Ya probé con otros modelos; inténtalo en unos minutos.';
     if (s === 0) return 'No hay conexión con tu IA. Revisa tu internet.';
