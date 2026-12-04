@@ -1,7 +1,7 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_BUILD = 'd14436c00d';
+window.CUERDA_BUILD = '6f76a1bdd3';
 window.CUERDA_VERSION = '1.5.3';
 window.CUERDA_CHANGES = [
   ['1.5.3', 'Ajustes', [

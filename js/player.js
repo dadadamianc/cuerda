@@ -11,13 +11,22 @@
 
   /* ---------- Componentes reutilizables ---------- */
   function micBar(id = 'mb') {
-    return `<div class="row" style="justify-content:space-between"><button class="btn soft sm mic" data-mic>${U.icon('mic')}<span class="dot"></span><span class="mlab">Activar micrófono</span></button><div class="meter" id="${id}" style="width:120px;height:30px">${'<i></i>'.repeat(10)}</div></div>`;
+    return `<div class="micbox"><div class="row" style="justify-content:space-between;align-items:center"><button class="btn soft sm mic" data-mic>${U.icon('mic')}<span class="dot"></span><span class="mlab">Activar micrófono</span></button><div class="meter" id="${id}" style="width:120px;height:30px">${'<i></i>'.repeat(10)}</div></div>
+      <div class="micstat" data-ms></div><div class="row micact"><button class="btn ghost sm" data-mcal>${U.icon('tuner')} Calibrar</button><button class="btn ghost sm" data-mre>↺ Reiniciar micrófono</button></div></div>`;
   }
+  // Barra del micrófono: muestra si de verdad llega sonido y permite calibrar o reiniciar
   function wireMic(el, onFrame) {
-    const btn = $('[data-mic]', el), meter = $('.meter', el);
-    const paint = () => { if (!btn) return; btn.classList.toggle('on', M.Ear.on); $('.mlab', btn).textContent = M.Ear.on ? 'Te estoy escuchando' : 'Activar micrófono'; };
-    paint();
-    if (btn) btn.onclick = async () => { if (M.Ear.on) return; await A.ensureMic(); paint(); };
+    const btn = $('[data-mic]', el), meter = $('.meter', el), stat = $('[data-ms]', el);
+    const paint = () => {
+      if (btn) { btn.classList.toggle('on', M.Ear.on); $('.mlab', btn).textContent = M.Ear.on ? 'Te estoy escuchando' : 'Activar micrófono'; }
+      if (!stat) return; const st = M.Ear.status(), cal = A.S.settings.mic && !A.S.settings.mic.quick;
+      const txt = { off: 'Micrófono apagado. Tócalo para activarlo.', suspended: 'El micrófono está en pausa: toca la pantalla para activarlo.', silent: 'No me llega sonido del micrófono. Toca “Reiniciar micrófono” o revisa el permiso.', ok: cal ? 'Micrófono calibrado ✓ · toca y mira cómo se mueve la barra' : 'Te escucho. Para mejores resultados, calibra el micrófono.' }[st];
+      stat.textContent = txt; stat.className = 'micstat ' + st;
+    };
+    paint(); const iv = setInterval(paint, 1000); off(() => clearInterval(iv));
+    if (btn) btn.onclick = async () => { if (M.Ear.on) { if (M.Ear.status() === 'suspended') try { await M.audio().resume(); } catch (e) { } return paint(); } await A.ensureMic(); paint(); };
+    const re = $('[data-mre]', el); if (re) re.onclick = async () => { re.disabled = true; const ok = await M.Ear.restart(); if (ok) A.ensureMic(true); re.disabled = false; A.toast(ok ? 'Micrófono reiniciado.' : 'No pude abrir el micrófono. Revisa el permiso del navegador.'); paint(); };
+    const ca = $('[data-mcal]', el); if (ca) ca.onclick = () => { const box = document.createElement('div'); box.className = 'mc-overlay'; document.body.appendChild(box); let dis = null; const close = () => { box.remove(); if (dis) dis(); paint(); }; box.onclick = e => { if (e.target === box) close(); }; dis = micCheck(box, close, { auto: true, own: true }); };
     off(M.Ear.listen(fr => {
       if (meter) { const n = Math.round(fr.level * 10); $$('i', meter).forEach((b, i) => { b.style.height = (i < n ? 30 + i * 7 : 12) + '%'; b.style.background = i < n ? (fr.active ? 'var(--pri)' : 'var(--mut)') : 'var(--soft)'; }); }
       onFrame && onFrame(fr);
@@ -55,6 +64,15 @@
 
   // El acompañamiento solo toca raíz y quinta: para contar, exigimos que suene la tercera (la nota que solo da tu guitarra)
   function fullChord(fr, name) { const p = M.parseChord(name); if (!p || !fr.chroma) return false; const third = p.pcs.find(x => x !== p.root && x !== (p.root + 7) % 12); const on = p.pcs.filter(x => fr.chroma[x] > 0.2).length; return on >= Math.min(3, p.pcs.length) - 0 && (third === undefined || fr.chroma[third] > 0.25); }
+  // Reproductor de la canción original: Apple Music (embebido oficial) o un fragmento de 30 s
+  async function origPlayer(box, so) {
+    if (!box || !window.Covers) return;
+    const info = await Covers.info(so.t, so.a);
+    if (!document.body.contains(box)) return;
+    if (!info) { box.innerHTML = '<span class="small mut">No encontré la grabación aquí; ábrela en Spotify o YouTube.</span>'; return; }
+    box.innerHTML = info.apple ? `<iframe allow="autoplay *; encrypted-media *; clipboard-write" height="175" style="width:100%;max-width:660px;overflow:hidden;border-radius:14px;border:0" sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-top-navigation-by-user-activation" src="${info.apple}" loading="lazy"></iframe>` :
+      info.preview ? `<div class="row">${info.art ? `<img src="${info.art}" alt="" width="64" height="64" style="border-radius:12px">` : ''}<div><b>${esc(info.t || so.t)}</b><br><span class="small mut">${esc(info.a || so.a)} · fragmento de 30 s</span></div></div><audio controls preload="none" src="${info.preview}" style="width:100%;margin-top:8px"></audio>` : '<span class="small mut">Ábrela en Spotify o YouTube.</span>';
+  }
   /* ---------- Prueba guiada de un acorde: cuerda por cuerda y luego completo, dos veces ---------- */
   const FING = ['', 'índice', 'medio', 'anular', 'meñique'];
   function guidedChord(el, name, onOk, capo = 0) {
@@ -582,7 +600,7 @@
     const real = so.riff ? [] : so.sec.flatMap(x => x[1].split(/\s+/).map(t => t.split(':')[0]));
     const uniq = [...new Set(real)];
     const rec = so.riff ? { capo: 0 } : M.bestCapo(uniq);
-    let capo = rec.capo, speed = 100, useMic = true, backing = true, metro = true, sch = null, raf = null, unl = null;
+    let capo = rec.capo, speed = 100, useMic = true, backing = A.S.settings.songBack || 'bajo', phones = !!A.S.settings.phones, metro = true, sch = null, raf = null, unl = null;
     const q = encodeURIComponent(so.t + ' ' + so.a);
     const quit = () => { if (sch) sch.stop(); cancelAnimationFrame(raf); if (unl) unl(); g.remove(); A.track(false); if (!wasActive) { P.active = false; A.render(); } else window.Views.fab(); };
     function setup() {
@@ -597,14 +615,23 @@
           <div class="capos">${Array.from({ length: 8 }, (_, c) => `<button data-capo="${c}" aria-pressed="${c === capo}">${c || 'Sin'}</button>`).join('')}</div>
           <label class="lab">Formas que vas a tocar</label><div class="chords">${shapes.map(s => `<div class="chordcard">${U.chordSVG(s, { noTitle: true })}<div>${esc(s)}</div></div>`).join('')}</div></div>`}
         <div class="card"><label class="lab" for="spd">Velocidad: <span id="spv">${speed}</span>% · ${Math.round(so.bpm * speed / 100)} BPM</label><input type="range" id="spd" min="40" max="120" step="5" value="${speed}">
-          <label class="switch">Guitarra de acompañamiento<input type="checkbox" id="uback" ${backing ? 'checked' : ''}></label>
-          <label class="switch">Metrónomo<input type="checkbox" id="umet" ${metro ? 'checked' : ''}></label>
-          <p class="small mut">Escucha la original para sentir el ritmo: <a href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener">Spotify</a> · <a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">YouTube</a></p></div>
+          <label class="lab">Acompañamiento mientras tocas</label>
+          <div class="row bkopts">${[['bajo', 'Bajo y pulso'], ['guitarra', 'Guitarra guía'], ['nada', 'Solo metrónomo']].map(([k, n]) => `<button class="chip" data-bk="${k}" aria-pressed="${backing === k}">${n}</button>`).join('')}</div>
+          <p class="small mut" id="bknote"></p>
+          <label class="switch">Estoy usando audífonos<input type="checkbox" id="uphones" ${phones ? 'checked' : ''}></label>
+          <label class="switch">Metrónomo<input type="checkbox" id="umet" ${metro ? 'checked' : ''}></label></div>
+        <div class="card orig"><b>Escucha la original</b><p class="small mut">Óyela antes de tocar (o con audífonos) para aprender el ritmo y dónde cambia cada acorde.</p><div id="origp" class="origp"><span class="small mut">Buscando la canción…</span></div>
+          <div class="row"><a class="btn soft sm" href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener">Spotify ↗</a><a class="btn soft sm" href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">YouTube ↗</a><a class="btn soft sm" href="https://www.musixmatch.com/search?query=${q}" target="_blank" rel="noopener">Ver la letra ↗</a></div>
+          <p class="tiny mut">La letra no se puede mostrar dentro de Cuerda por derechos de autor; ábrela en Musixmatch o en Spotify, que la muestran sincronizada.</p></div>
         <button class="btn" id="gstart" style="min-height:56px;font-size:18px">${U.icon('play')} ¡A tocar!</button></div></div>`;
       $('[data-q]', g).onclick = quit;
       $$('[data-capo]', g).forEach(b => b.onclick = () => { capo = +b.dataset.capo; setup(); });
       $('#spd', g).oninput = e => { speed = +e.target.value; $('#spv', g).textContent = speed; };
-      $('#uback', g).onchange = e => backing = e.target.checked; $('#umet', g).onchange = e => metro = e.target.checked;
+      const bkNote = () => { const n = $('#bknote', g); if (n) n.textContent = backing === 'guitarra' && !phones ? '⚠ Sin audífonos el micrófono oiría la guitarra guía: en este modo solo cuentan puntos si usas audífonos.' : backing === 'bajo' ? 'Suena un bajo suave que no confunde al micrófono: solo cuenta tu guitarra.' : 'Solo el clic del metrónomo.'; };
+      $$('[data-bk]', g).forEach(b => b.onclick = () => { backing = b.dataset.bk; A.S.settings.songBack = backing; A.save(); $$('[data-bk]', g).forEach(x => x.setAttribute('aria-pressed', x === b)); bkNote(); });
+      $('#uphones', g).onchange = e => { phones = e.target.checked; A.S.settings.phones = phones; A.save(); bkNote(); }; bkNote();
+      $('#umet', g).onchange = e => metro = e.target.checked;
+      origPlayer($('#origp', g), so);
       $('#gstart', g).onclick = async () => { useMic = await A.ensureMic(true); if (!useMic) return micGate(); if (P.needsMicCheck() && !P.micAsked) { P.micAsked = true; g.innerHTML = `<div class="gtop"><button class="x" data-q aria-label="Cerrar">×</button><h3>${esc(so.t)}</h3></div><div class="pbody" id="gmc"></div>`; $('[data-q]', g).onclick = quit; return micCheck($('#gmc', g), () => play(), { auto: true }); } play(); };
       if ($('#gfull', g)) $('#gfull', g).onclick = () => { quit(); A.playAny(so.t, so.a); };
     }
@@ -617,6 +644,7 @@
       $('#mlisten', g).onclick = () => { useMic = false; play(); };
     }
     function play() {
+      if (useMic && backing === 'guitarra' && !phones) { useMic = false; A.toast('Con la guitarra guía sonando por el parlante no cuento puntos. Usa audífonos o el modo “Bajo y pulso”.', 5000); }
       const bpb = so.bpb || 4, bpm = so.bpm * speed / 100, pat = so.strum || 'D.DU.UDU';
       // Eventos: acordes por compás o notas del riff
       const ev = [], parts = []; let b = 0;
@@ -637,17 +665,18 @@
         const sb = beat - lead; const inBar = ((beat % bpb) + bpb) % bpb;
         if (metro || beat < lead) M.click(t, inBar === 0);
         if (sb < 0 || sb >= total) { if (sb >= total + 1 && !finished) setTimeout(() => results(false), 300); return; }
-        if (backing && !so.riff) { const e = ev.find(x => sb >= x.st && sb < x.st + x.len); if (e) [0, 1].forEach(h => { const c = e.pat[(inBar * 2 + h) % e.pat.length]; if (c === 'D' || c === 'U') M.strum(e.shape, t + h * spb / 2, c, 0.13, 0.7, capo); }); }
-        if (backing && so.riff) { const e = ev.find(x => Math.abs(x.st - sb) < 0.01); if (e) M.pluck(e.midi, t, 0.22, 0.8); ev.filter(x => x.st > sb && x.st < sb + 1).forEach(x => M.pluck(x.midi, t + (x.st - sb) * spb, 0.22, 0.8)); }
+        if (backing === 'guitarra' && !so.riff) { const e = ev.find(x => sb >= x.st && sb < x.st + x.len); if (e) [0, 1].forEach(h => { const c = e.pat[(inBar * 2 + h) % e.pat.length]; if (c === 'D' || c === 'U') M.strum(e.shape, t + h * spb / 2, c, 0.13, 0.7, capo); }); }
+        if (backing === 'bajo' && !so.riff && (inBar === 0 || inBar === 2)) { const e = ev.find(x => sb >= x.st && sb < x.st + x.len); const pc = e && M.parseChord(M.transpose(e.c, 0)); if (pc) M.pluck(40 + ((pc.root - 4 + 12) % 12) + (inBar === 2 ? 7 : 0), t, 0.3, spb * 1.6); }
+        if (backing === 'guitarra' && so.riff) { const e = ev.find(x => Math.abs(x.st - sb) < 0.01); if (e) M.pluck(e.midi, t, 0.22, 0.8); ev.filter(x => x.st > sb && x.st < sb + 1).forEach(x => M.pluck(x.midi, t + (x.st - sb) * spb, 0.22, 0.8)); }
       });
       sch.start(bpm); t0 = sch.t0;
       const beatNow = () => (a.currentTime - t0) / spb - lead;
       if (useMic) unl = M.Ear.listen(fr => {
         const m = $('#gm', g); if (m) { const n = Math.round(fr.level * 8); $$('i', m).forEach((x, i) => { x.style.height = (i < n ? 30 + i * 9 : 12) + '%'; x.style.background = i < n ? colors.pri : colors.soft; }); }
         const bn = beatNow(); const e = ev.find(x => bn >= x.st + 0.15 && bn < x.st + x.len); if (!e || !fr.active) return;
-        e.fr++; if (so.riff ? M.Ear.noteMatch(fr, e.midi, 0.45) : M.Ear.chordMatch(fr, e.shape, capo).ok) e.ok++;
+        e.fr++; if (so.riff ? M.Ear.noteMatch(fr, e.midi, 0.45) : (M.Ear.chordMatch(fr, e.shape, capo).ok && (backing !== 'bajo' || fullChord(fr, e.c)))) e.ok++;
       });
-      const judge = e => { if (e.done) return; e.done = true; const r = e.fr ? e.ok / e.fr : 0; e.res = !useMic ? 'free' : r >= (so.riff ? 0.3 : 0.4) ? 'perfect' : r >= 0.15 ? 'good' : 'miss'; if (useMic) { const fb = $('#gfb', g); if (fb) { fb.textContent = e.res === 'perfect' ? A.cheerWord() : e.res === 'good' ? '¡Bien! Un poco más limpio' : (e.fr ? 'Casi: revisa los dedos' : 'No te escuché'); fb.style.color = e.res === 'miss' ? 'var(--bad)' : 'var(--ok)'; } } };
+      const judge = e => { if (e.done) return; e.done = true; const r = e.fr ? e.ok / e.fr : 0; e.res = !useMic ? 'free' : r >= (so.riff ? 0.3 : 0.4) ? 'perfect' : r >= 0.2 ? 'good' : 'miss'; if (useMic) { const fb = $('#gfb', g); if (fb) { fb.textContent = e.res === 'perfect' ? A.cheerWord() : e.res === 'good' ? '¡Bien! Un poco más limpio' : (e.fr ? 'Casi: revisa los dedos' : 'No te escuché'); fb.style.color = e.res === 'miss' ? 'var(--bad)' : 'var(--ok)'; } } };
       const scorePct = () => { const d = ev.filter(e => e.done); if (!d.length || !useMic) return 0; return Math.round(d.reduce((s, e) => s + (e.res === 'perfect' ? 100 : e.res === 'good' ? 60 : 0), 0) / d.length); };
       function draw() {
         raf = requestAnimationFrame(draw);

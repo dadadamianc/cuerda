@@ -221,7 +221,7 @@
   const tileBg = h => { const c = ['--pri', '--sec', '--acc'][h % 3], k = 22 + (h % 4) * 8; return `linear-gradient(${125 + (h % 5) * 12}deg,var(${c}),color-mix(in oklch,var(${c}),#fff ${k}%))`; };
   function tile(t, a, why) {
     const have = A.findSong(t, a), best = have && S().prog.best[have.id], h = hue(t + a);
-    return `<button class="tile" data-play-t="${esc(t)}" data-play-a="${esc(a || '')}"><span class="art" data-cover-t="${esc(t)}" data-cover-a="${esc(a || '')}" style="background-color:transparent;background:${tileBg(h)};${Covers.cached(t, a) ? `background-image:url('${esc(Covers.cached(t, a))}')` : ''}">${Covers.cached(t, a) ? '' : `<span class="ini">${esc((t[0] || '♪').toUpperCase())}</span>`}<i>${U.icon('play')}</i></span><b>${esc(t)}</b><small>${esc(a || '')}</small>
+    return `<button class="tile" data-play-t="${esc(t)}" data-play-a="${esc(a || '')}"><span class="art" data-cover-t="${esc(t)}" data-cover-a="${esc(a || '')}" style="background-color:transparent;background:${tileBg(h)};${a && !/^cuerda$/i.test(a) && Covers.cached(t, a) ? `background-image:url('${esc(Covers.cached(t, a))}')` : ''}">${Covers.cached(t, a) ? '' : `<span class="ini">${esc((t[0] || '♪').toUpperCase())}</span>`}<i>${U.icon('play')}</i></span><b>${esc(t)}</b><small>${esc(a || '')}</small>
       <span class="badge ${have ? 'ready' : ''}">${have ? (best ? 'Tu récord ' + best + '%' : 'Lista para tocar') : (A.hasAI() ? '✨ Se prepara sola' : 'Buscar acordes')}</span>${why ? `<em>${esc(why)}</em>` : ''}</button>`;
   }
   function shelf(title, sub, items, id) {

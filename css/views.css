@@ -674,3 +674,8 @@ body:has(.player) #fab,body:has(.player) #fabtip{display:none}
 /* Ritmo */
 .pend{animation:pend 1s ease-in-out infinite alternate;transform-origin:0 60px}@keyframes pend{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
 .foot{animation:foot .5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:20% 100%}@keyframes foot{from{transform:rotate(-12deg)}to{transform:rotate(0)}}
+.micbox{display:grid;gap:6px}
+.micstat{font-size:13px;font-weight:800;padding:6px 10px;border-radius:12px;background:var(--soft);color:var(--mut)}
+.micstat.ok{background:color-mix(in srgb,var(--ok) 14%,var(--surf));color:color-mix(in srgb,var(--ok) 75%,var(--ink))}
+.micstat.silent,.micstat.suspended{background:color-mix(in srgb,#e5484d 12%,var(--surf));color:#b3261e}
+.micact{gap:6px;justify-content:flex-start}.micact .btn{min-height:34px;font-size:13px}

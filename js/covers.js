@@ -43,7 +43,7 @@
   // Pinta las portadas de todos los elementos con data-cover-t que estén en pantalla
   function paint(root = document) {
     root.querySelectorAll('[data-cover-t]:not([data-cv])').forEach(el => {
-      el.dataset.cv = '1';
+      el.dataset.cv = '1'; if (/^cuerda$/i.test((el.dataset.coverA || '').trim())) return; // canciones propias de práctica: sin portada
       const set = url => { if (!url) return; const im = new Image(); im.onload = () => { el.style.backgroundImage = `url("${url}")`; el.classList.add('cover'); }; im.src = url; };
       const c = cached(el.dataset.coverT, el.dataset.coverA); if (c) return set(c);
       get(el.dataset.coverT, el.dataset.coverA).then(set);
@@ -51,5 +51,20 @@
   }
   let raf = 0; const obs = new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => paint()); });
   window.addEventListener('DOMContentLoaded', () => { obs.observe(document.body, { childList: true, subtree: true }); paint(); });
-  window.Covers = { get, cached, paint };
+  // Datos de la grabación original (para escucharla): Apple Music embebido o fragmento de Deezer
+  const infos = {};
+  async function info(t, a) {
+    if (/^cuerda$/i.test(String(a || '').trim())) return null;
+    const key = k(t, a); if (infos[key]) return infos[key];
+    return infos[key] = (async () => {
+      const term = encodeURIComponent((clean(t) + ' ' + clean(a).split(',')[0]).trim()), A = clean(a).split(',')[0].toLowerCase().slice(0, 8), T = clean(t).toLowerCase().slice(0, 10);
+      const d = await jsonp(`https://itunes.apple.com/search?term=${term}&media=music&entity=song&limit=5`);
+      const r = d && d.results && (d.results.find(x => x.trackName && x.trackName.toLowerCase().includes(T) && (!A || (x.artistName || '').toLowerCase().includes(A))) || d.results.find(x => !A || (x.artistName || '').toLowerCase().includes(A)));
+      if (r && r.trackViewUrl) { const u = r.trackViewUrl.replace('https://music.apple.com/', 'https://embed.music.apple.com/').replace(/&uo=\d+/, ''); return { apple: u, preview: r.previewUrl, art: r.artworkUrl100, t: r.trackName, a: r.artistName }; }
+      const z = await jsonp(`https://api.deezer.com/search?q=${term}&limit=5&output=jsonp`);
+      const zr = z && z.data && (z.data.find(x => (x.title || '').toLowerCase().includes(T)) || z.data[0]);
+      return zr ? { preview: zr.preview, art: zr.album && zr.album.cover_small, t: zr.title, a: zr.artist && zr.artist.name } : null;
+    })();
+  }
+  window.Covers = { get, cached, paint, info };
 })();

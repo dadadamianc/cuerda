@@ -88,7 +88,7 @@
   }
   const strip = t => String(t || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
   function parseJSON(t) { t = strip(t); try { return JSON.parse(t); } catch (e) { } const a = t.indexOf('{'), b = t.indexOf('['); const i = a < 0 ? b : b < 0 ? a : Math.min(a, b); if (i < 0) return null; const close = t[i] === '{' ? '}' : ']'; const j = t.lastIndexOf(close); try { return JSON.parse(t.slice(i, j + 1)); } catch (e) { return null; } }
-  async function one(prompt, json, c, ms) {
+  async function one(prompt, json, c, ms, o = {}) {
     const p = json ? prompt + '\n\nResponde únicamente con JSON válido, sin texto adicional ni bloques de código.' : prompt;
     let text = '';
     if (c.provider === 'gemini') {
@@ -96,9 +96,12 @@
       const gc = json ? { responseMimeType: 'application/json', temperature: 0.4 } : { temperature: 0.7 };
       // Pensar poco = respuestas mucho más rápidas
       const think = /gemini-2\.5/.test(c.model) ? (/pro/.test(c.model) ? null : { thinkingBudget: 0 }) : /gemini-[3-9]/.test(c.model) ? { thinkingLevel: 'low' } : null;
-      const body = t => JSON.stringify({ contents: [{ role: 'user', parts: [{ text: p }] }], generationConfig: t ? Object.assign({}, gc, { thinkingConfig: t }) : gc });
-      let r = await fetchT(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body(think) }, ms);
-      if (r.status === 400 && think) r = await fetchT(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body(null) }, ms);
+      // Con búsqueda en Google (grounding) la IA consulta los acordes reales en la web
+      const body = (t, srch) => { const g2 = Object.assign({}, gc, t ? { thinkingConfig: t } : {}); if (srch) delete g2.responseMimeType; const b = { contents: [{ role: 'user', parts: [{ text: p }] }], generationConfig: g2 }; if (srch) b.tools = [{ google_search: {} }]; return JSON.stringify(b); };
+      const post = (t, srch) => fetchT(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body(t, srch) }, ms);
+      let r = await post(think, o.search);
+      if (r.status === 400 && o.search) r = await post(think, false);
+      if (r.status === 400 && think) r = await post(null, false);
       if (!r.ok) throw err('gemini', r);
       const j = await r.json(); text = ((j.candidates || [])[0] || {}).content ? j.candidates[0].content.parts.map(x => x.text || '').join('') : '';
     } else if (c.provider === 'claude') {
@@ -129,13 +132,13 @@
   function note(kind, secs) { const u = usage(), c = get(); if (kind === 'song') { u.songs++; if (c && secs) { const a = u.avg[c.provider]; u.avg[c.provider] = a ? a * 0.6 + secs * 0.4 : secs; } } else u.asks++; try { localStorage.setItem(USE, JSON.stringify(u)); } catch (e) { } }
   function estSecs() { const c = get(); if (!c) return 30; const u = usage(); return Math.round(u.avg[c.provider] || (P[c.provider].est || {}).secs || 30); }
   // Pregunta con reintento corto y modelos de respaldo si el principal está saturado
-  async function ask(prompt, json, cfgIn, ms = 45000) {
+  async function ask(prompt, json, cfgIn, ms = 45000, o = {}) {
     const c = cfgIn || get(); if (!c) return null;
     const tries = [c.model, c.model, ...backups(c)];
     let last;
     for (let i = 0; i < tries.length; i++) {
       try {
-        const out = await one(prompt, json, Object.assign({}, c, { model: tries[i] }), ms);
+        const out = await one(prompt, json, Object.assign({}, c, { model: tries[i] }), ms, o);
         if (!cfgIn && tries[i] !== c.model) { const s2 = get(); if (s2) { s2.model = tries[i]; s2.warn = ''; set(s2); } }
         else if (!cfgIn && c.warn) { const s2 = get(); if (s2) { s2.warn = ''; set(s2); } }
         return out;

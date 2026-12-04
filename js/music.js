@@ -275,13 +275,16 @@
       Ear.ta = a.createAnalyser(); Ear.ta.fftSize = 4096; Ear.ta.smoothingTimeConstant = 0;
       Ear.fa = a.createAnalyser(); Ear.fa.fftSize = 16384; Ear.fa.smoothingTimeConstant = 0.15;
       Ear.src.connect(Ear.amp); Ear.amp.connect(hp); hp.connect(hp2); hp2.connect(lp); lp.connect(Ear.ta); lp.connect(Ear.fa);
+      // Safari (iPhone/iPad) no procesa el micrófono si la cadena no termina en la salida: la conectamos en silencio
+      Ear.sink = a.createGain(); Ear.sink.gain.value = 0; Ear.ta.connect(Ear.sink); Ear.sink.connect(a.destination);
+      Ear.t0 = performance.now(); Ear.lastSig = 0;
       Ear.tbuf = new Float32Array(Ear.ta.fftSize); Ear.fbuf = new Float32Array(Ear.fa.frequencyBinCount);
       Ear.on = true; Ear.error = null; Ear.loop();
       return true;
     },
     stop() {
       Ear.on = false; Ear.used = 0; cancelAnimationFrame(Ear.raf); clearTimeout(Ear.idle);
-      try { if (Ear.src) Ear.src.disconnect(); } catch (e) { }
+      try { if (Ear.src) Ear.src.disconnect(); if (Ear.sink) Ear.sink.disconnect(); } catch (e) { }
       if (Ear.stream) Ear.stream.getTracks().forEach(t => t.stop()); Ear.stream = null;
     },
     loop() {
@@ -290,9 +293,10 @@
       const now = performance.now(); if (Ear.last && now - Ear.last < 45) return; Ear.last = now;
       // Vigilante: si ninguna pantalla escucha durante 3 s, el micrófono se apaga solo
       if (Ear.listeners.size) Ear.used = now; else if (now - (Ear.used || now) > 3000) { Ear.stop(); return; } else if (!Ear.used) Ear.used = now;
+      if (ctx && ctx.state !== 'running') { Ear.susp = true; } else Ear.susp = false;
       Ear.ta.getFloatTimeDomainData(Ear.tbuf);
       let rms = 0; for (let i = 0; i < Ear.tbuf.length; i++) rms += Ear.tbuf[i] * Ear.tbuf[i];
-      rms = Math.sqrt(rms / Ear.tbuf.length);
+      rms = Math.sqrt(rms / Ear.tbuf.length); if (rms > 2e-5) Ear.lastSig = now;
       // El ruido de fondo se sigue midiendo todo el tiempo: la compuerta se adapta sola al cuarto
       if (rms < Ear.floor * 1.6) Ear.floor = Ear.floor * 0.97 + rms * 0.03; else Ear.floor = Math.min(0.05, Ear.floor * 1.0008);
       Ear.floor = Math.max(0.0004, Ear.floor);
@@ -337,6 +341,9 @@
     },
     // El micrófono se apaga solo cuando ninguna pantalla lo está usando
     listen(fn) { Ear.listeners.add(fn); clearTimeout(Ear.idle); return () => { Ear.listeners.delete(fn); if (!Ear.listeners.size) { clearTimeout(Ear.idle); Ear.idle = setTimeout(() => { if (!Ear.listeners.size && Ear.on) Ear.stop(); }, 2500); } }; },
+    // Estado del micrófono para mostrarlo en pantalla
+    status() { if (!Ear.on) return 'off'; if (ctx && ctx.state !== 'running') return 'suspended'; const now = performance.now(); if (now - (Ear.t0 || now) > 2500 && now - (Ear.lastSig || 0) > 2500) return 'silent'; return 'ok'; },
+    async restart() { Ear.stop(); try { await audio().resume(); } catch (e) { } return Ear.start(); },
     setGain(g) { Ear.gain = Math.max(0.5, Math.min(12, g || 1)); if (Ear.amp) Ear.amp.gain.value = Ear.gain; },
     // Mide el ruido ambiente durante ms milisegundos y ajusta la compuerta
     calibrate(ms = 1800) {
