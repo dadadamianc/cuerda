@@ -1,8 +1,16 @@
 /* Cuerda · versión y novedades.
    Número: MAYOR.MENOR.ARREGLO → 2.0.0 = cambio total; 1.3.0 = funciones nuevas; 1.2.1 = arreglos y detalles. */
 'use strict';
-window.CUERDA_VERSION = '1.4.1';
+window.CUERDA_VERSION = '1.5.0';
 window.CUERDA_CHANGES = [
+  ['1.5.0', 'Lecciones animadas, voces con acento y micrófono calibrado', [
+    'Cada explicación del curso tiene su animación: partes de la guitarra, cuerdas que puedes tocar, afinación, ritmo, acordes, escalas, capo, cejilla y más.',
+    'El texto se ilumina mientras el tutor habla, y al terminar de explicar pasa solo al siguiente paso (puedes pausarlo).',
+    'Voces con acento: con tu Gemini (gratis) u OpenAI, cada tutor habla con el acento de su ciudad y con voz de hombre o de mujer.',
+    'Prueba del micrófono: una vez al día, antes de tocar, Cuerda mide el ruido de tu cuarto y ajusta el volumen para escuchar tu guitarra.',
+    'Afinador más preciso y estable: filtra los armónicos y se adapta al ruido de tu cuarto.',
+    'Tarjetas de tutores centradas y sin textos encimados.'
+  ]],
   ['1.4.1', 'Detalle visual', [
     'Las notas musicales de la bienvenida ya no se ven entre las letras del logo.'
   ]],

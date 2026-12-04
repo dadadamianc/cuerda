@@ -140,6 +140,7 @@
   /* ---------- Audio: síntesis de cuerdas (Karplus–Strong), metrónomo ---------- */
   let ctx = null, master = null;
   const bufCache = new Map();
+  ['pointerdown', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, () => { if (ctx && ctx.state !== 'running') ctx.resume(); }, { passive: true }));
   function audio() {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -248,22 +249,23 @@
   }
 
   const Ear = {
-    on: false, gate: 0.012, sens: 1, flatMax: 0.42, listeners: new Set(), frame: null, error: null,
+    on: false, gate: 0.012, floor: 0.003, gain: 1, sens: 1, flatMax: 0.45, hist: [], listeners: new Set(), frame: null, error: null,
     async start() {
       if (Ear.on) return true;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { Ear.error = 'unsupported'; return false; }
       try {
-        Ear.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        Ear.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
       } catch (e) { Ear.error = e && e.name || 'denied'; return false; }
-      const a = audio();
+      const a = audio(); try { await a.resume(); } catch (e) { }
       Ear.src = a.createMediaStreamSource(Ear.stream);
+      Ear.amp = a.createGain(); Ear.amp.gain.value = Ear.gain || 1;
       // Filtros: solo dejamos pasar el rango de la guitarra (aprox. 70 Hz – 5 kHz)
       const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 68; hp.Q.value = 0.7;
       const hp2 = a.createBiquadFilter(); hp2.type = 'highpass'; hp2.frequency.value = 68; hp2.Q.value = 0.7;
       const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
       Ear.ta = a.createAnalyser(); Ear.ta.fftSize = 4096; Ear.ta.smoothingTimeConstant = 0;
       Ear.fa = a.createAnalyser(); Ear.fa.fftSize = 16384; Ear.fa.smoothingTimeConstant = 0.15;
-      Ear.src.connect(hp); hp.connect(hp2); hp2.connect(lp); lp.connect(Ear.ta); lp.connect(Ear.fa);
+      Ear.src.connect(Ear.amp); Ear.amp.connect(hp); hp.connect(hp2); hp2.connect(lp); lp.connect(Ear.ta); lp.connect(Ear.fa);
       Ear.tbuf = new Float32Array(Ear.ta.fftSize); Ear.fbuf = new Float32Array(Ear.fa.frequencyBinCount);
       Ear.on = true; Ear.error = null; Ear.loop();
       return true;
@@ -279,8 +281,11 @@
       Ear.ta.getFloatTimeDomainData(Ear.tbuf);
       let rms = 0; for (let i = 0; i < Ear.tbuf.length; i++) rms += Ear.tbuf[i] * Ear.tbuf[i];
       rms = Math.sqrt(rms / Ear.tbuf.length);
-      const gate = Ear.gate / Ear.sens;
-      const fr = { t: now, rms, level: Math.min(1, rms / (gate * 6)), active: false, freq: 0, midi: null, cents: 0, chroma: null, best: null };
+      // El ruido de fondo se sigue midiendo todo el tiempo: la compuerta se adapta sola al cuarto
+      if (rms < Ear.floor * 1.6) Ear.floor = Ear.floor * 0.97 + rms * 0.03; else Ear.floor = Math.min(0.05, Ear.floor * 1.0008);
+      Ear.floor = Math.max(0.0004, Ear.floor);
+      const gate = Math.max(0.0025, Math.min(Ear.gate, 0.03), Ear.floor * 2.4) / Ear.sens;
+      const fr = { t: now, rms, gate, level: Math.min(1, rms / (gate * 6)), active: false, freq: 0, midi: null, stable: null, cents: 0, chroma: null, best: null };
       if (rms > gate) {
         const sr = audio().sampleRate;
         Ear.fa.getFloatFrequencyData(Ear.fbuf);
@@ -308,15 +313,18 @@
         fr.flat = flat;
         if (flat < Ear.flatMax) {
           fr.active = true; fr.chroma = chroma; fr.best = bestTriad(chroma);
-          const p = yin(Ear.tbuf, sr);
-          if (p && p.clarity > 0.8 && p.freq > 70 && p.freq < 1400) {
-            const mm = 69 + 12 * Math.log2(p.freq / 440); fr.freq = p.freq; fr.midi = mm; fr.cents = Math.round((mm - Math.round(mm)) * 100);
+          const p = yin(Ear.tbuf, sr, 70, 1300, 0.2);
+          if (p && p.clarity > 0.62 && p.freq > 70 && p.freq < 1400) {
+            const mm = 69 + 12 * Math.log2(p.freq / 440); fr.freq = p.freq; fr.midi = mm; fr.cents = Math.round((mm - Math.round(mm)) * 100); fr.clarity = p.clarity;
           }
         }
       }
+      if (fr.midi !== null) { Ear.hist.push(fr.midi); if (Ear.hist.length > 5) Ear.hist.shift(); } else if (!fr.active) Ear.hist.length = 0;
+      if (Ear.hist.length >= 3) { const h = Ear.hist.slice().sort((a, b) => a - b), md = h[h.length >> 1]; const near = Ear.hist.filter(x => Math.abs(x - md) < 0.35); fr.stable = near.reduce((a, b) => a + b, 0) / near.length; }
       Ear.frame = fr; Ear.listeners.forEach(fn => { try { fn(fr); } catch (e) { console.warn(e); } });
     },
     listen(fn) { Ear.listeners.add(fn); return () => Ear.listeners.delete(fn); },
+    setGain(g) { Ear.gain = Math.max(0.5, Math.min(12, g || 1)); if (Ear.amp) Ear.amp.gain.value = Ear.gain; },
     // Mide el ruido ambiente durante ms milisegundos y ajusta la compuerta
     calibrate(ms = 1800) {
       return new Promise(res => {
@@ -326,7 +334,7 @@
         setTimeout(() => {
           off(); vals.sort((a, b) => a - b);
           const p90 = vals[Math.floor(vals.length * 0.9)] || old;
-          Ear.gate = Math.min(0.08, Math.max(0.006, p90 * 2.6 + 0.003)); res(Ear.gate);
+          Ear.floor = Math.max(0.0004, vals[vals.length >> 1] || Ear.floor); Ear.gate = Math.min(0.03, Math.max(0.0025, p90 * 2.2)); res(Ear.gate);
         }, ms);
       });
     },

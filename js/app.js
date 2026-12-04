@@ -116,18 +116,34 @@
     return t.pitch;
   }
   if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => { }; }
-  function speak(html, tid) {
-    const text = plain(html); if (!text || !S.settings.voice) return;
-    const t = U.TUTORS[tid] || tutor();
-    if (caps.tts) { caps.tts.speak(text.slice(0, 1900), { language: t.lang, voice: t.voice, rate: S.settings.rate * t.rate }).catch(e => { if (e && e.code === 'not_granted') caps.tts = null; talking(false); }); return; }
-    if (!window.speechSynthesis) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text), v = pickVoice(t);
-    if (v) u.voice = v; u.lang = v ? v.lang : t.lang; u.rate = S.settings.rate * t.rate; u.pitch = voicePitch(t, v);
-    u.onstart = () => talking(true); u.onend = u.onerror = () => talking(false);
-    speechSynthesis.speak(u);
+  // Habla con la voz del tutor. Devuelve una promesa que se cumple al terminar.
+  // onProgress(0..1) permite resaltar el texto mientras se escucha.
+  let speakId = 0;
+  function speak(html, tid, onProgress) {
+    const text = plain(html), id = ++speakId;
+    if (!text || !S.settings.voice) return Promise.resolve(false);
+    const tk = U.TUTORS[tid] ? tid : S.settings.tutor, t = U.TUTORS[tk] || tutor();
+    const done = () => { if (id === speakId) talking(false); return true; };
+    const device = () => new Promise(res => {
+      if (caps.tts) { talking(true); caps.tts.speak(text.slice(0, 1900), { language: t.lang, voice: t.voice, rate: S.settings.rate * t.rate }).then(() => res(done()), e => { if (e && e.code === 'not_granted') caps.tts = null; res(done()); }); return; }
+      if (!window.speechSynthesis) return res(false);
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text), v = pickVoice(t);
+      if (v) u.voice = v; u.lang = v ? v.lang : t.lang; u.rate = S.settings.rate * t.rate; u.pitch = voicePitch(t, v);
+      let est = null, t0 = 0;
+      u.onstart = () => { talking(true); t0 = performance.now(); const dur = text.length / (14 * u.rate) * 1000; if (onProgress) est = setInterval(() => onProgress(Math.min(0.98, (performance.now() - t0) / dur)), 120); };
+      u.onboundary = e => { if (onProgress && e.charIndex != null) { clearInterval(est); est = null; onProgress(Math.min(1, e.charIndex / text.length)); } };
+      u.onend = u.onerror = () => { clearInterval(est); onProgress && onProgress(1); res(done()); };
+      speechSynthesis.speak(u);
+      // iOS a veces no dispara onend: lo cerramos por tiempo
+      setTimeout(() => { if (id === speakId && !speechSynthesis.speaking) { clearInterval(est); res(done()); } }, text.length / (8 * u.rate) * 1000 + 4000);
+    });
+    if (!IN_CLAUDE && window.Voz && Voz.ready() && S.settings.accent !== false) {
+      return Voz.speak(text, tk, () => talking(true), onProgress).then(() => done(), () => id === speakId ? device() : false);
+    }
+    return device();
   }
-  function hush() { try { if (caps.tts) caps.tts.stop(); if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { } talking(false); }
+  function hush() { speakId++; try { if (window.Voz) Voz.stop(); if (caps.tts) caps.tts.stop(); if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { } talking(false); }
   const coach = (html, mood = 'happy', big) => `<div class="coach">${U.tutorSVG(S.settings.tutor, mood, big ? 'tutor big' : 'tutor')}<div class="bubble" aria-live="polite">${html}</div></div>`;
   function say(html, mood) {
     const b = $('.player .coach .bubble') || $('.coach .bubble'); if (b) b.innerHTML = html;
@@ -180,7 +196,9 @@
     const ok = await M.Ear.start();
     if (!ok) { if (!quiet) toast(IN_CLAUDE ? 'Dentro de Claude el navegador bloquea el micrófono. En tu versión publicada sí te escucho; por ahora usa “Lo logré”.' : 'No pude usar el micrófono. Revisa el permiso del navegador.', 5000); return false; }
     M.Ear.sens = S.settings.sens || 1;
-    if (!S.settings.gate) { toast('Silencio un momento: estoy midiendo el ruido de tu cuarto…', 2000); S.settings.gate = await M.Ear.calibrate(1800); Store.save(); } else M.Ear.gate = S.settings.gate;
+    const mc = S.settings.mic;
+    if (mc) { M.Ear.setGain(mc.gain); M.Ear.gate = mc.gate; M.Ear.floor = mc.floor; }
+    else if (!quiet) { hush(); toast('Silencio un momento: estoy midiendo el ruido de tu cuarto…', 2000); const g = await M.Ear.calibrate(1800); S.settings.mic = { gain: 1, gate: g, floor: M.Ear.floor, at: Date.now(), quick: true }; Store.save(); }
     return true;
   }
 
@@ -311,7 +329,7 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
   }
 
   window.App = { get S() { return S; }, set S(v) { S = v; }, fresh, Store, save: () => Store.save(), say, speak, hush, coach, toast, confetti, addXP, completeLesson, track, ensureMic, songById, allSongs, findSong, playAny, songScore, parseSheet,
-    curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyPKCE, spId, spRedirect, FB, KEY, low,
+    devVoice: k => pickVoice(U.TUTORS[k]), curIndex, lessonState, today, pick, IN_CLAUDE, CONFIG, caps, Voice, paintVoice, dayMet, streak, goalMin, minsToday, plural, tutor, cheerWord, ai, hasAI, absorb, aiExtract, songsForArtists, refreshRecs, spotifyLogin, spotifyPKCE, spId, spRedirect, FB, KEY, low,
     render: () => render() };
   function render() { window.Views && window.Views.render(); }
   window.addEventListener('DOMContentLoaded', () => { TH.apply(S.settings.skin); render(); spotifyReturn(); FB.init(); initClaude(); });
