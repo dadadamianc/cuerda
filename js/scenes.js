@@ -10,25 +10,36 @@
 
   // ---------- Escenas ----------
   const S = {};
-  S.parts = () => `<svg viewBox="0 0 400 230" class="scene">
-    <g class="float">
-      <path d="M262 60c26-18 70-14 86 16 10 18 4 36 18 50 14 15 8 44-18 56-30 14-62 2-86-16-14-11-30-11-44-6-6 2-10-4-10-10V82c0-6 4-12 10-10 14 5 30 4 44-12z" fill="var(--wood,#d79b5e)"/>
-      <circle cx="292" cy="115" r="22" fill="#3b2418"/><rect x="330" y="98" width="10" height="36" rx="3" fill="#3b2418"/>
-      <rect x="70" y="102" width="150" height="26" rx="4" fill="#7a4a2a"/>
-      ${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<rect x="${86 + i * 18}" y="102" width="2.4" height="26" fill="#d8d2c4"/>`).join('')}
-      <rect x="64" y="100" width="6" height="30" rx="2" fill="#f4efe2"/>
-      <path d="M18 92h44l4 8v30l-4 8H18c-6 0-8-4-8-8v-30c0-4 2-8 8-8z" fill="#5c3720"/>
-      ${[0, 1, 2].map(i => `<circle cx="${24 + i * 14}" cy="88" r="5" fill="#e9e2d2"/><circle cx="${24 + i * 14}" cy="142" r="5" fill="#e9e2d2"/>`).join('')}
-      ${[0, 1, 2, 3, 4, 5].map(i => `<line x1="66" x2="336" y1="${105 + i * 4}" y2="${105 + i * 4}" stroke="#efe7d6" stroke-width="${1.6 - i * 0.15}"/>`).join('')}
+  // Guitarra completa con cámara: cuando el tutor nombra una parte, la cámara se acerca a ella
+  S.parts = () => `<svg viewBox="0 0 400 230" class="scene zoomable">
+    <defs>
+      <radialGradient id="pbody" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="#f4c58c"/><stop offset=".7" stop-color="#d9934f"/><stop offset="1" stop-color="#9c5a2b"/></radialGradient>
+      <linearGradient id="pneck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b3f22"/><stop offset="1" stop-color="#4a2a15"/></linearGradient>
+      <linearGradient id="phead" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a341b"/><stop offset="1" stop-color="#3b2010"/></linearGradient>
+      <filter id="psh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-opacity=".22"/></filter>
+    </defs>
+    <g class="float" filter="url(#psh)">
+      <path d="M250 62c22-22 66-22 86 2 12 15 8 30 20 42 16 16 18 46-6 64-26 20-72 18-98-4-12-10-26-14-40-12-8 1-12-4-12-12V86c0-8 4-13 12-12 14 2 26-1 38-12z" fill="url(#pbody)"/>
+      <path d="M250 62c22-22 66-22 86 2 12 15 8 30 20 42 16 16 18 46-6 64-26 20-72 18-98-4-12-10-26-14-40-12-8 1-12-4-12-12V86c0-8 4-13 12-12 14 2 26-1 38-12z" fill="none" stroke="#5a2f14" stroke-width="2.5"/>
+      <circle cx="282" cy="116" r="25" fill="#2a160b"/><circle cx="282" cy="116" r="30" fill="none" stroke="#f3e2c2" stroke-width="2.5" stroke-dasharray="2 3"/><circle cx="282" cy="116" r="34" fill="none" stroke="#7a4220" stroke-width="1.5"/>
+      <path d="M300 140c10 6 20 10 26 6l-4 16c-10 2-20-4-26-10z" fill="#5a2f14" opacity=".55"/>
+      <rect x="330" y="100" width="14" height="32" rx="4" fill="#3b2010"/><rect x="334" y="102" width="3" height="28" rx="1.5" fill="#f3ead8"/>
+      <rect x="66" y="103" width="160" height="26" rx="3" fill="url(#pneck)"/>
+      ${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<rect x="${82 + i * 16 - i * i * 0.35}" y="103" width="2.2" height="26" fill="#e6e0d2"/>`).join('')}
+      ${[2, 4, 6].map(i => `<circle cx="${82 + i * 16 - i * i * 0.35 + 7}" cy="116" r="2.4" fill="#f3ead8"/>`).join('')}
+      <rect x="61" y="101" width="6" height="30" rx="2" fill="#f7f1e3"/>
+      <path d="M14 94h44l5 7v30l-5 7H14c-6 0-9-4-9-8V102c0-4 3-8 9-8z" fill="url(#phead)"/>
+      ${[0, 1, 2].map(i => `<g><rect x="${19 + i * 15}" y="80" width="6" height="14" rx="2" fill="#c9c2b2"/><ellipse cx="${22 + i * 15}" cy="78" rx="6" ry="5" fill="#ece6d8"/><rect x="${19 + i * 15}" y="138" width="6" height="14" rx="2" fill="#c9c2b2"/><ellipse cx="${22 + i * 15}" cy="154" rx="6" ry="5" fill="#ece6d8"/></g>`).join('')}
+      ${[0, 1, 2, 3, 4, 5].map(i => `<line x1="62" x2="337" y1="${106 + i * 4}" y2="${106 + i * 4}" stroke="#f1e9d8" stroke-width="${1.6 - i * 0.16}" class="pstr" style="--d:${i * 0.07}s"/>`).join('')}
     </g>
-    ${label(38, 40, 'Cabeza', 'cabeza')}${W('cabeza', '<path d="M38 52v26" class="arw"/>')}
-    ${label(38, 196, 'Clavijas', 'clavija')}${W('clavija', '<path d="M38 184v-34" class="arw"/>')}
-    ${label(92, 60, 'Cejuela', 'cejuela')}${W('cejuela', '<path d="M80 70l-12 26" class="arw"/>')}
-    ${label(150, 186, 'Mástil', 'mastil')}${W('mastil', '<path d="M150 172v-40" class="arw"/>')}
-    ${label(170, 60, 'Trastes', 'traste')}${W('traste', '<path d="M166 70l-6 30" class="arw"/>')}
-    ${label(300, 28, 'Cuerpo', 'cuerpo')}${W('cuerpo', '<path d="M300 40v18" class="arw"/>')}
-    ${label(262, 206, 'Boca', 'boca')}${W('boca', '<path d="M270 194l16-54" class="arw"/>')}
-    ${label(360, 206, 'Puente', 'puente')}${W('puente', '<path d="M352 194l-14-58" class="arw"/>')}
+    ${label(46, 40, 'Cabeza', 'cabeza')}${W('cabeza', '<path d="M40 52l-6 34" class="arw"/>', 'data-z="0 60 150 110"')}
+    ${label(50, 205, 'Clavijas', 'clavija')}${W('clavija', '<path d="M40 193l-6-34" class="arw"/>', 'data-z="0 60 140 110"')}
+    ${label(96, 62, 'Cejuela', 'cejuela')}${W('cejuela', '<path d="M84 72l-18 28" class="arw"/>', 'data-z="20 60 130 100"')}
+    ${label(150, 190, 'Mástil', 'mastil')}${W('mastil', '<path d="M150 178v-46" class="arw"/>', 'data-z="50 60 200 120"')}
+    ${label(170, 62, 'Trastes', 'traste')}${W('traste', '<path d="M164 72l-8 30" class="arw"/>', 'data-z="90 60 140 100"')}
+    ${label(300, 26, 'Cuerpo', 'cuerpo')}${W('cuerpo', '<path d="M300 38v20" class="arw"/>', 'data-z="200 20 200 190"')}
+    ${label(250, 210, 'Boca', 'boca')}${W('boca', '<path d="M258 198l18-50" class="arw"/>', 'data-z="215 60 140 150"')}
+    ${label(362, 210, 'Puente', 'puente')}${W('puente', '<path d="M354 198l-14-62" class="arw"/>', 'data-z="270 70 130 150"')}
   </svg>`;
 
   const STR = [['6ª', 'Mi', 40], ['5ª', 'La', 45], ['4ª', 'Re', 50], ['3ª', 'Sol', 55], ['2ª', 'Si', 59], ['1ª', 'Mi', 64]];
@@ -92,19 +103,60 @@
     ${label(200, 234, 'Pisa justo detrás del traste, con la yema', 'yema')}
   </svg>`; };
 
-  S.fnum = () => { const F = [['indice', '1', 154, 62, 'Índice'], ['medio', '2', 198, 44, 'Medio'], ['anular', '3', 242, 54, 'Anular'], ['menique', '4', 284, 84, 'Meñique']];
-    return `<svg viewBox="0 0 400 230" class="scene">
+  // Mano ilustrada: dedos en abanico con uñas y nudillos; cada dedo se levanta y muestra su número
+  S.fnum = () => { const F = [['indice', 1, -13, 64, 'Índice'], ['medio', 2, -3, 72, 'Medio'], ['anular', 3, 7, 68, 'Anular'], ['menique', 4, 18, 54, 'Meñique']];
+    const px = [150, 182, 214, 244];
+    return `<svg viewBox="0 0 400 240" class="scene">
+    <defs><linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d3b3"/><stop offset="1" stop-color="#e5b089"/></linearGradient></defs>
     <g class="handg">
-      <path d="M118 150c0-18 10-30 30-30h140c18 0 28 12 28 30v30c0 26-24 44-56 44h-88c-34 0-54-20-54-44z" fill="#f1c7a3"/>
-      <path d="M130 168c-26-6-50-24-60-46-5-12 9-21 19-12 13 13 27 23 45 28z" fill="#ecbd98" stroke="#e2ad87" stroke-width="1.5" class="thumb"/>
-      ${F.map(([w, n, x, top, nm], i) => W(w, `<g class="fing" style="--d:${i * 0.12}s"><rect x="${x - 20}" y="${top}" width="40" height="${160 - top}" rx="20" fill="#f1c7a3" stroke="#e2ad87" stroke-width="1.5"/><circle cx="${x}" cy="${top + 18}" r="15" class="fdot"/><text x="${x}" y="${top + 24}" text-anchor="middle" class="fnum">${n}</text></g>`) + `<text x="${x}" y="${top - 10}" text-anchor="middle" class="lt fnm" data-w2="${w}">${nm}</text>`).join('')}
+      ${F.map(([w, n, rot, len, nm], i) => W(w, `<g class="fing2" style="transform:rotate(${rot}deg);transform-origin:${px[i]}px 150px"><g class="lift">
+        <rect x="${px[i] - 14}" y="${150 - len - 28}" width="28" height="${len + 40}" rx="14" fill="url(#skin)" stroke="#d49a74" stroke-width="1.6"/>
+        <path d="M${px[i] - 8} ${150 - len - 18}q8-10 16 0v6h-16z" fill="#fbe7d8" stroke="#e3b597" stroke-width="1"/>
+        <path d="M${px[i] - 8} ${150 - len * 0.45}q8 3 16 0M${px[i] - 7} ${150 - len * 0.1}q7 3 14 0" stroke="#d49a74" stroke-width="1.3" fill="none"/>
+        <g class="badge"><circle cx="${px[i]}" cy="${150 - len - 48}" r="15" class="fdot"/><text x="${px[i]}" y="${150 - len - 43}" text-anchor="middle" class="fnum">${n}</text></g></g></g>`)).join('')}
+      <path d="M126 140c0-10 8-16 18-16h106c12 0 20 8 20 20v34c0 28-22 46-52 46h-46c-30 0-46-20-46-46z" fill="url(#skin)" stroke="#d49a74" stroke-width="1.6"/>
+      <path d="M140 170q30 12 60 6" stroke="#d49a74" stroke-width="1.3" fill="none" opacity=".6"/>
+      <g class="thumb2"><path d="M134 196c-18-2-38-14-52-32-10-12-8-26 4-28 9-1 14 6 21 14 9 10 17 16 27 18z" fill="url(#skin)" stroke="#d49a74" stroke-width="1.6"/><path d="M84 142q6-9 14-3" stroke="#e3b597" stroke-width="3" fill="none" stroke-linecap="round"/></g>
     </g>
-    ${label(120, 214, 'Pulgar: sin número', 'pulgar')}
+    ${F.map(([w, n, rot, len, nm], i) => `<text x="296" y="${70 + i * 34}" class="lt nmr" data-w2="${w}"><tspan class="nb">${n}</tspan> ${nm}</text>`).join('')}
+    ${label(74, 222, 'Pulgar: sin número', 'pulgar')}
   </svg>`; };
+
+  // Cómo pisar: el dedo debe ir justo detrás del traste. Primero lejos (zumba), luego bien puesto (suena limpio)
+  S.press = () => `<svg viewBox="0 0 400 230" class="scene">
+    <rect x="20" y="150" width="360" height="26" rx="6" fill="#6b4229"/>
+    <rect x="120" y="128" width="8" height="24" rx="2" fill="#d9d3c7"/><rect x="280" y="128" width="8" height="24" rx="2" fill="#d9d3c7"/>
+    <text x="124" y="198" text-anchor="middle" class="hint">traste</text><text x="284" y="198" text-anchor="middle" class="hint">traste</text>
+    <path class="pstring" d="M20 126L380 126" stroke="#bfb3a0" stroke-width="3.5" fill="none"/>
+    <g class="pfinger"><rect x="-16" y="0" width="32" height="96" rx="16" fill="#f1c7a3" stroke="#d49a74" stroke-width="1.6"/><path d="M-9 8q9-10 18 0v6h-18z" fill="#fbe7d8"/></g>
+    <g class="pbad"><text x="180" y="40" text-anchor="middle" class="bigtxt" style="font-size:22px;fill:#e5484d">Zzz… zumba</text></g>
+    <g class="pgood"><text x="230" y="40" text-anchor="middle" class="bigtxt" style="font-size:22px;fill:var(--ok,#18a36b)">♪ ¡Suena limpio!</text>
+      ${[0, 1, 2].map(i => `<path d="M${300 + i * 16} 110q8-14 0-28" stroke="var(--ok,#18a36b)" stroke-width="3" fill="none" class="wv2" style="--d:${i * 0.15}s"/>`).join('')}</g>
+    ${label(200, 222, 'Justo detrás del traste, con la puntita del dedo', 'traste')}
+  </svg>`;
+
+  // Cambio entre dos acordes: los puntos viajan de una forma a la otra
+  S.swap = (a = 'Em', b = 'Am') => { const sa = M.shapeFor(a), sb = M.shapeFor(b); if (!sa || !sb) return S.wave();
+    const pos = sh => [1, 2, 3, 4].map(fg => { const i = sh.g.indexOf(fg); return i < 0 ? null : { x: 110 + i * 36, y: 46 + (sh.f[i] - 0.5) * 40 }; });
+    const A = pos(sa), B = pos(sb);
+    return `<svg viewBox="0 0 400 230" class="scene swapscene" data-a="${U.esc(a)}" data-b="${U.esc(b)}">
+    <rect x="104" y="40" width="192" height="168" rx="6" fill="color-mix(in srgb,var(--surf) 70%,#f6efe3)"/>
+    <rect x="104" y="38" width="192" height="7" rx="2" fill="var(--ink)"/>
+    ${[0, 1, 2, 3, 4].map(i => `<line x1="104" x2="296" y1="${46 + i * 40}" y2="${46 + i * 40}" stroke="#bbb0a0" stroke-width="2"/>`).join('')}
+    ${[0, 1, 2, 3, 4, 5].map(i => `<line x1="${110 + i * 36}" x2="${110 + i * 36}" y1="44" y2="206" stroke="#8d8273" stroke-width="${2.6 - i * 0.25}"/>`).join('')}
+    ${[1, 2, 3, 4].map((fg, k) => { const p = A[k] || B[k]; if (!p) return ''; return `<g class="sdotm" data-k="${k}" style="transform:translate(${(A[k] || p).x}px,${(A[k] || p).y}px);opacity:${A[k] ? 1 : 0}" data-ax="${A[k] ? A[k].x : ''}" data-ay="${A[k] ? A[k].y : ''}" data-bx="${B[k] ? B[k].x : ''}" data-by="${B[k] ? B[k].y : ''}"><circle r="15" class="fdot"/><text y="5" text-anchor="middle" class="fnum">${fg}</text></g>`; }).join('')}
+    <text x="200" y="26" text-anchor="middle" class="bigtxt swname" style="font-size:24px">${U.esc(a)}</text>
+    <text x="350" y="120" text-anchor="middle" class="hint">mueve los</text><text x="350" y="136" text-anchor="middle" class="hint">dedos juntos</text>
+  </svg>`; };
+
   S.rhythm = () => `<svg viewBox="0 0 400 230" class="scene tappable" data-click>
-    ${[0, 1, 2, 3].map(i => `<g class="beat" style="--d:${i * 0.5}s"><circle cx="${80 + i * 80}" cy="80" r="26" class="bdot"/><text x="${80 + i * 80}" y="90" text-anchor="middle" class="bnum">${i + 1}</text></g>`).join('')}
-    ${['↓', '↓', '↑', '↑', '↓', '↑'].map((a, i) => `<text x="${60 + i * 56}" y="170" text-anchor="middle" class="arrowt" style="--d:${i * 0.33}s">${a}</text>`).join('')}
-    <text x="200" y="215" text-anchor="middle" class="hint">Cuenta en voz alta: 1, 2, 3, 4…</text>
+    <g transform="translate(330 120)"><path d="M-30 80L-14 -60h28L30 80z" fill="var(--pri)" opacity=".9"/><path d="M-24 80L-10 -50h20L24 80z" fill="var(--surf)" opacity=".25"/>
+      <g class="pend"><line x1="0" y1="60" x2="0" y2="-50" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/><rect x="-8" y="-28" width="16" height="12" rx="3" fill="var(--acc)"/></g><circle cy="60" r="6" fill="var(--ink)"/></g>
+    ${[0, 1, 2, 3].map(i => `<g class="beat" style="--d:${i * 0.5}s"><circle cx="${50 + i * 64}" cy="70" r="24" class="bdot"/><text x="${50 + i * 64}" y="79" text-anchor="middle" class="bnum">${i + 1}</text></g>`).join('')}
+    <g class="foot"><path d="M60 190c0-14 12-22 28-22h60c14 0 22 8 22 16s-8 12-20 12H76c-10 0-16-2-16-6z" fill="var(--sec)"/></g>
+    <rect x="50" y="198" width="150" height="6" rx="3" fill="var(--line)"/>
+    ${['↓', '↓', '↑', '↑'].map((a, i) => `<text x="${222 + (i % 2) * 34}" y="${150 + Math.floor(i / 2) * 44}" text-anchor="middle" class="arrowt" style="--d:${i * 0.5}s">${a}</text>`).join('')}
+    <text x="200" y="226" text-anchor="middle" class="hint">El pie marca el pulso: 1, 2, 3, 4… Toca aquí para oírlo</text>
   </svg>`;
 
   const CHROM = ['Do', 'Do♯', 'Re', 'Re♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'La♯', 'Si'];
@@ -181,7 +233,10 @@
   const ES = { 'mi menor': 'Em', 'la menor': 'Am', 're menor': 'Dm', 'si menor': 'Bm', 'do mayor': 'C', 'sol mayor': 'G', 're mayor': 'D', 'la mayor': 'A', 'mi mayor': 'E', 'fa mayor': 'F' };
   function pick(h, t) {
     const n = norm(h + ' ' + t), nh = norm(h), raw = h + ' ' + String(t).replace(/<[^>]+>/g, ' ');
-    if (/numeros de tus dedos|indice.*medio.*anular.*menique/.test(n)) return ['fnum'];
+    if (/numeros de (tus|los) dedos|indice.*medio.*anular.*menique/.test(n)) return ['fnum'];
+    if (/pulso|ritmo|rasgue|marca el pie|compas/.test(nh)) return ['rhythm'];
+    if (/pisar|presionar/.test(nh) || /como pisar/.test(n)) return ['press'];
+    if (/cambio|mover los dedos juntos/.test(nh)) { const cs = (raw.match(/\b(Em|Am|Dm|Bm|E7|A7|D7|G7|B7|C|G|D|E|A|F)\b(?![a-zñ])/g) || []).filter((x, i, a) => a.indexOf(x) === i); return ['swap', cs.slice(0, 2)]; }
     if (/partes de la guitarra|clavija.*cejuela|cejuela.*mastil/.test(n)) return ['parts'];
     if (/sentar|sientate|postura|espalda recta/.test(n)) return ['posture'];
     if (/afina/.test(nh) || /aguja|bemol\).*aprieta|aprieta la clavija/.test(n)) return ['tune'];
@@ -208,7 +263,7 @@
     if (/notas|semitono|sostenido|bemol|intervalo|tonalidad|octava|teoria/.test(n)) return ['notes'];
     return ['wave'];
   }
-  function render(h, t) { const [k, arg] = pick(h, t); return { kind: k, html: (S[k] || S.wave)(arg) }; }
+  function render(h, t) { const [k, arg] = pick(h, t); return { kind: k, html: k === 'swap' ? S.swap(...(arg && arg.length === 2 ? arg : ['Em', 'Am'])) : (S[k] || S.wave)(arg) }; }
 
   // Posición (0..1) en el texto de cada palabra clave, para iluminarla cuando el tutor la dice
   function wire(root, spokenText) {
@@ -228,7 +283,17 @@
     const burst = e => { if (!svg) return; try { const b = e.getBBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2, g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'burst');
       g.innerHTML = [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const a = k / 8 * Math.PI * 2; return `<circle cx="${cx}" cy="${cy}" r="3" style="--x:${Math.cos(a) * 26}px;--y:${Math.sin(a) * 22}px;fill:${['var(--pri)', 'var(--sec)', 'var(--acc)'][k % 3]}"/>`; }).join('') + `<circle class="ring" cx="${cx}" cy="${cy}" r="${Math.max(b.width, b.height) / 2 + 4}"/>`;
       svg.appendChild(g); setTimeout(() => g.remove(), 900); } catch (x) { } };
-    return p => els.forEach(e => { const on = p >= +e.dataset.at - 0.01; if (on && !e.classList.contains('lit')) { e.classList.add('lit'); if (p < 0.999) burst(e); } else if (!on) e.classList.remove('lit'); });
+    // Cámara: acerca la vista a la parte que el tutor está nombrando y luego vuelve
+    let cam = null, camT = null; const base = svg && svg.getAttribute('viewBox').split(' ').map(Number);
+    const tween = to => { if (!svg || !base) return; const from = svg.getAttribute('viewBox').split(' ').map(Number), t0 = performance.now(), D = 750; cancelAnimationFrame(cam);
+      const st = now => { const k = Math.min(1, (now - t0) / D), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; svg.setAttribute('viewBox', from.map((v, i) => v + (to[i] - v) * e).join(' ')); if (k < 1) cam = requestAnimationFrame(st); }; cam = requestAnimationFrame(st); };
+    const focus = e => { if (!svg || !svg.classList.contains('zoomable') || !e.dataset.z && !e.querySelector('[data-z]')) return; const z = (e.dataset.z || '').split(' ').map(Number); const zz = z.length === 4 && z.every(x => !isNaN(x)) ? z : null; const z2 = zz || [...root.querySelectorAll(`[data-w="${e.dataset.w}"][data-z]`)].map(x => x.dataset.z.split(' ').map(Number))[0]; if (!z2) return; const ar = base[2] / base[3]; let [x, y, w, h] = z2; if (w / h > ar) { const nh = w / ar; y -= (nh - h) / 2; h = nh; } else { const nw = h * ar; x -= (nw - w) / 2; w = nw; } tween([x, y, w, h]); clearTimeout(camT); camT = setTimeout(() => tween(base), 1900); };
+    // Cambio de acordes: los puntos viajan entre las dos formas
+    const sw = root.querySelector('.swapscene');
+    if (sw) { let side = 0; const flip = () => { if (!document.body.contains(sw)) return clearInterval(iv); side ^= 1; const n = sw.querySelector('.swname'); n.textContent = side ? sw.dataset.b : sw.dataset.a; n.classList.remove('pulse1'); void n.getBBox(); n.classList.add('pulse1');
+      sw.querySelectorAll('.sdotm').forEach(d => { const x = d.dataset[side ? 'bx' : 'ax'], y = d.dataset[side ? 'by' : 'ay']; if (x) { d.style.transform = `translate(${x}px,${y}px)`; d.style.opacity = 1; } else d.style.opacity = 0; }); };
+      const iv = setInterval(flip, 1700); }
+    return p => els.forEach(e => { const on = p >= +e.dataset.at - 0.01; if (on && !e.classList.contains('lit')) { e.classList.add('lit'); if (p < 0.999) { burst(e); focus(e); } } else if (!on) e.classList.remove('lit'); });
   }
   window.Scenes = { render, wire, pick, S };
 })();

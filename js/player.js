@@ -323,7 +323,7 @@
     step();
   };
   function close() {
-    cleanup(); A.hush(); A.endSession(); const el = $('#player'); if (el) el.remove(); P.active = false; A.track(false); A.render();
+    cleanup(); A.hush(); A.endSession(); const el = $('#player'); if (el) el.remove(); P.active = false; A.track(false); A.render(); document.dispatchEvent(new Event('visibilitychange'));
   }
   function frame(inner, foot, mood, text, spoken, onProgress) {
     const el = $('#pc'), pl = $('#player'); const n = L.steps.length;

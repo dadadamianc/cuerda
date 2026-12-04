@@ -6,25 +6,33 @@
   const P = {
     gemini: { name: 'Google Gemini', free: true, how: 'Gratis con tu cuenta de Google (con límites diarios).', get: 'https://aistudio.google.com/apikey',
       steps: ['Entra a Google AI Studio con tu cuenta de Google.', 'Toca “Create API key” (Crear clave de API).', 'Copia la clave y pégala aquí.'],
-      pref: [/gemini-[\d.]+-flash(?!-lite)/, /gemini-[\d.]+-flash/, /gemini/] },
+      pref: [/^gemini-[\d.]+-flash-lite$/, /^gemini-[\d.]+-flash-lite/, /^gemini-[\d.]+-flash$/, /gemini-[\d.]+-flash/, /gemini/],
+      // Aproximado: cuántas canciones al día y cuánto tarda cada una
+      est: { day: 'Gratis: unas 400 canciones al día con Flash-Lite (solo unas 15 con Flash, que es más lento).', secs: 20 } },
     openrouter: { name: 'OpenRouter', free: true, how: 'Una cuenta para muchas IAs; tiene modelos gratis.', get: 'https://openrouter.ai/keys',
       steps: ['Crea una cuenta gratis en OpenRouter.', 'Ve a “Keys” y crea una clave.', 'Pégala aquí: uso un modelo gratis si hay disponible.'],
-      pref: [/:free$/] },
+      pref: [/:free$/],
+      est: { day: 'Gratis: unas 40 canciones al día (unas 900 si cargas 10 dólares de saldo).', secs: 40 } },
     openai: { name: 'ChatGPT (OpenAI)', free: false, how: 'Usa tu clave de la plataforma de OpenAI (se cobra aparte de ChatGPT Plus).', get: 'https://platform.openai.com/api-keys',
       steps: ['Entra a platform.openai.com con tu cuenta.', 'En “API keys” crea una clave nueva.', 'Pégala aquí. OpenAI cobra por uso según tu plan de API.'],
-      pref: [/^gpt-[\d.]+-mini$/, /^gpt-[\d.]+o?-mini/, /mini/, /^gpt/] },
+      pref: [/^gpt-[\d.]+-mini$/, /^gpt-[\d.]+o?-mini/, /mini/, /^gpt/],
+      est: { day: 'De pago: cada canción cuesta menos de 1 centavo de dólar con el modelo mini.', secs: 25 } },
     claude: { name: 'Claude (Anthropic)', free: false, how: 'Usa tu clave de la consola de Anthropic (se cobra por uso).', get: 'https://console.anthropic.com/settings/keys',
       steps: ['Entra a console.anthropic.com.', 'En “API Keys” crea una clave.', 'Pégala aquí. Anthropic cobra por uso.'],
-      pref: [/haiku/, /sonnet/] },
+      pref: [/haiku/, /sonnet/],
+      est: { day: 'De pago: cada canción cuesta alrededor de 1 centavo de dólar con Haiku.', secs: 25 } },
     groq: { name: 'Groq', free: true, how: 'Muy rápida y con plan gratis.', get: 'https://console.groq.com/keys',
       steps: ['Crea una cuenta gratis en console.groq.com.', 'En “API Keys” crea una clave.', 'Pégala aquí.'],
-      pref: [/llama-3\.3-70b/, /70b/, /gpt-oss/, /llama/] },
+      pref: [/llama-3\.3-70b/, /70b/, /gpt-oss/, /llama/],
+      est: { day: 'Gratis: varios cientos de canciones al día; es la más rápida.', secs: 10 } },
     deepseek: { name: 'DeepSeek', free: false, how: 'Económica; se paga por uso.', get: 'https://platform.deepseek.com/api_keys',
       steps: ['Crea una cuenta en platform.deepseek.com.', 'Crea una clave en “API keys”.', 'Pégala aquí.'],
-      pref: [/deepseek-chat/, /deepseek/] },
+      pref: [/deepseek-chat/, /deepseek/],
+      est: { day: 'De pago y muy económica: cientos de canciones por un dólar.', secs: 45 } },
     mistral: { name: 'Mistral', free: true, how: 'IA europea con plan gratis para probar.', get: 'https://console.mistral.ai/api-keys',
       steps: ['Crea una cuenta en console.mistral.ai.', 'En “API Keys” crea una clave.', 'Pégala aquí.'],
-      pref: [/mistral-small-latest/, /mistral-medium/, /mistral/] }
+      pref: [/mistral-small-latest/, /mistral-medium/, /mistral/],
+      est: { day: 'Gratis para probar: decenas de canciones al día.', secs: 25 } }
   };
   const OAI = { openai: 'https://api.openai.com/v1', openrouter: 'https://openrouter.ai/api/v1', groq: 'https://api.groq.com/openai/v1', deepseek: 'https://api.deepseek.com', mistral: 'https://api.mistral.ai/v1' };
 
@@ -37,7 +45,9 @@
   }
   const err = (who, r) => Object.assign(new Error(who + ' ' + r.status), { status: r.status });
   const RETRY = s => s === 408 || s === 429 || s === 500 || s === 502 || s === 503 || s === 504 || s === 0;
-  const get = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
+  const get = () => { let c = null; try { c = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; }
+    if (c && c.provider === 'gemini' && !c.v2 && Array.isArray(c.models)) { const m = pickModel('gemini', c.models); if (m) c.model = m; c.v2 = 1; try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) { } }
+    return c; };
   const set = v => { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch (e) { } };
   const ready = () => { const c = get(); return !!(c && c.provider && c.key && c.model); };
 
@@ -63,14 +73,14 @@
   // Modelos de respaldo del mismo proveedor, por si el principal está saturado (error 503)
   function backups(c) {
     const list = (c.models || []).filter(m => m !== c.model && !/(embed|tts|audio|image|live|vision|aqa|robotics|computer|learnlm|gemma|native)/i.test(m));
-    if (c.provider === 'gemini') { const f = list.filter(m => /flash/i.test(m)).sort((a, b) => stab(a) - stab(b) || (a < b ? 1 : -1)); return f.slice(0, 3); }
+    if (c.provider === 'gemini') { const f = list.filter(m => /flash/i.test(m)).sort((a, b) => stab(a) - stab(b) || (/lite/.test(b) - /lite/.test(a)) || (a < b ? 1 : -1)); return f.slice(0, 3); }
     return [];
   }
   async function connect(provider, key) {
     const list = await listModels(provider, key);
     const model = pickModel(provider, list);
     if (!model) throw new Error('sin modelos');
-    const cfg = { provider, key, model, models: list.slice(0, 300) };
+    const cfg = { provider, key, model, models: list.slice(0, 300), v2: 1 };
     // La clave ya es válida (pudimos listar los modelos). Si el servicio está saturado, igual queda conectada.
     try { await ask('Responde exactamente con la palabra: listo', false, cfg, 15000); cfg.warn = ''; }
     catch (e) { if (e.status === 401 || e.status === 403 || e.status === 400 && provider !== 'gemini') throw e; cfg.warn = RETRY(e.status) ? 'busy' : ''; }
@@ -113,6 +123,11 @@
     if (v && !Array.isArray(v) && /^\s*\[/.test(prompt.match(/Devuelve SOLO JSON[^:]*:\s*(.)/) ? prompt.match(/Devuelve SOLO JSON[^:]*:\s*(.)/)[1] : '')) { const arr = Object.values(v).find(Array.isArray); if (arr) v = arr; }
     return v;
   }
+  // Uso de hoy y tiempo promedio por canción (para mostrar estimados)
+  const USE = 'cuerda.aiuse', day = () => new Date().toISOString().slice(0, 10);
+  function usage() { try { const u = JSON.parse(localStorage.getItem(USE) || '{}'); return u.d === day() ? u : { d: day(), songs: 0, asks: 0, avg: u.avg || {} }; } catch (e) { return { d: day(), songs: 0, asks: 0, avg: {} }; } }
+  function note(kind, secs) { const u = usage(), c = get(); if (kind === 'song') { u.songs++; if (c && secs) { const a = u.avg[c.provider]; u.avg[c.provider] = a ? a * 0.6 + secs * 0.4 : secs; } } else u.asks++; try { localStorage.setItem(USE, JSON.stringify(u)); } catch (e) { } }
+  function estSecs() { const c = get(); if (!c) return 30; const u = usage(); return Math.round(u.avg[c.provider] || (P[c.provider].est || {}).secs || 30); }
   // Pregunta con reintento corto y modelos de respaldo si el principal está saturado
   async function ask(prompt, json, cfgIn, ms = 45000) {
     const c = cfgIn || get(); if (!c) return null;
@@ -139,5 +154,5 @@
     if (s === 0) return 'No hay conexión con tu IA. Revisa tu internet.';
     return 'No respondió (' + (e && e.message || 'error') + ').';
   }
-  window.MyAI = { P, get, set, ready, connect, ask, explain, listModels, pickModel };
+  window.MyAI = { P, get, set, ready, connect, ask, explain, listModels, pickModel, usage, note, estSecs };
 })();

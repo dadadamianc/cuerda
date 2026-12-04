@@ -642,3 +642,35 @@ body:has(.player) #fab,body:has(.player) #fabtip{display:none}
 .ex-step+.ex-step{padding-top:8px;border-top:1px dashed var(--line)}
 .ex-col h4{font-size:17px}
 @media(max-width:560px){.explain2{padding:18px 14px}.ex-col{padding:14px 12px}}
+.aiest{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 4px;text-align:center}
+.aiest>div{background:var(--soft);border-radius:16px;padding:10px;display:grid}.aiest b{font:600 22px Fredoka}.aiest small{color:var(--mut);font-weight:700}
+.aiest .wide{grid-column:1/-1;background:color-mix(in srgb,var(--sec) 10%,var(--surf))}
+.aiprov .estl{display:block;color:var(--sec);font-weight:800;margin-top:4px}
+.prep .bar i{transition:width .5s linear}
+/* ---------- Escenas v2 ---------- */
+.zoomable{overflow:hidden}
+.pstr{animation:vib .07s linear infinite alternate;animation-delay:var(--d);animation-play-state:paused}
+.scene:has(.sw.lit) .pstr{animation-play-state:running}
+/* Mano ilustrada */
+.fing2 .lift{transition:transform .5s cubic-bezier(.2,1.6,.4,1)}
+.sw.lit .fing2 .lift{transform:translateY(-12px)}
+.fing2 .badge{opacity:0;transform:scale(.3);transform-box:fill-box;transform-origin:center;transition:opacity .3s,transform .45s cubic-bezier(.2,1.6,.4,1)}
+.sw.lit .fing2 .badge{opacity:1;transform:none}
+.sw .fing2 .fdot{fill:var(--pri)}
+.thumb2{animation:thumbW 3s ease-in-out infinite;transform-box:fill-box;transform-origin:right bottom}
+.nmr{font-size:15px}.nmr .nb{font-family:Fredoka;fill:var(--pri);font-size:18px}
+/* Pisar bien */
+.pfinger{animation:pf 5s cubic-bezier(.5,0,.3,1) infinite}
+@keyframes pf{0%{transform:translate(190px,14px)}12%,40%{transform:translate(190px,30px)}55%{transform:translate(262px,14px)}65%,95%{transform:translate(262px,30px)}100%{transform:translate(190px,14px)}}
+.pbad{opacity:0;animation:pbad 5s infinite}@keyframes pbad{0%,14%{opacity:0}18%,40%{opacity:1}44%,100%{opacity:0}}
+.pgood{opacity:0;animation:pgood 5s infinite}@keyframes pgood{0%,64%{opacity:0}68%,95%{opacity:1}100%{opacity:0}}
+.pbad text{animation:shake .3s infinite}
+.pstring{animation:pstr 5s cubic-bezier(.5,0,.3,1) infinite}
+@keyframes pstr{0%,10%{d:path("M20 126L380 126")}14%,40%{d:path("M20 126L190 140L380 126")}50%{d:path("M20 126L380 126")}63%,95%{d:path("M20 126L262 142L380 126")}100%{d:path("M20 126L380 126")}}
+.wv2{opacity:0;animation:wv2 1s infinite;animation-delay:var(--d)}@keyframes wv2{0%{opacity:0;transform:translateX(0)}50%{opacity:1}100%{opacity:0;transform:translateX(14px)}}
+/* Cambio de acordes */
+.sdotm{transition:transform .7s cubic-bezier(.5,0,.2,1.2),opacity .4s}
+.swname.pulse1{animation:litpop .5s}
+/* Ritmo */
+.pend{animation:pend 1s ease-in-out infinite alternate;transform-origin:0 60px}@keyframes pend{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
+.foot{animation:foot .5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:20% 100%}@keyframes foot{from{transform:rotate(-12deg)}to{transform:rotate(0)}}

@@ -100,10 +100,13 @@
     const c = window.MyAI && MyAI.get(), P = MyAI.P;
     if (A.IN_CLAUDE) return `<div class="note">Estás dentro de Claude: aquí la IA de Claude ya viene incluida, no necesitas conectar nada. En tu enlace de Cuerda puedes conectar la IA que prefieras.</div>`;
     const sel = aiSel || (c && c.provider) || 'gemini', p = P[sel];
+    const u = MyAI.usage();
     return `${c ? `<div class="note okline">✓ Conectada: ${esc(P[c.provider].name)} · modelo ${esc(c.model)}</div>
+        <div class="aiest"><div><b>~${MyAI.estSecs()} s</b><small>por canción</small></div><div><b>${u.songs}</b><small>canciones hoy</small></div><div class="wide"><small>${esc((P[c.provider].est || {}).day || '')}</small></div></div>
+        <p class="tiny mut">Son estimados aproximados: cada proveedor cambia sus límites y los ves exactos en tu cuenta.${c.provider === 'gemini' ? ' En el plan gratis de Gemini rinde mucho más el modelo “flash-lite”.' : ''}</p>
         ${c.models && c.models.length > 1 ? `<label class="lab" for="ai-model">Modelo</label><select class="inp" id="ai-model">${c.models.slice(0, 120).map(m => `<option ${m === c.model ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>` : ''}
         <div class="row" style="margin-top:10px"><button class="btn ghost sm" data-act="ai-test">Probar</button><button class="btn ghost sm" data-act="ai-off">Desconectar</button></div><h4>Cambiar de IA</h4>` : ''}
-      <div class="aiprov">${Object.entries(P).map(([k, v]) => `<button data-aip="${k}" aria-pressed="${sel === k}"><span>${esc(v.name)}</span><small>${esc(v.how)}</small>${v.free ? '<span class="free">Tiene plan gratis</span>' : ''}</button>`).join('')}</div>
+      <div class="aiprov">${Object.entries(P).map(([k, v]) => `<button data-aip="${k}" aria-pressed="${sel === k}"><span>${esc(v.name)}</span><small>${esc(v.how)}</small><small class="estl">${esc((v.est || {}).day || '')} · ~${(v.est || {}).secs || 30} s por canción</small>${v.free ? '<span class="free">Tiene plan gratis</span>' : ''}</button>`).join('')}</div>
       <div class="card" style="margin-top:12px;box-shadow:none"><h3>${esc(p.name)}</h3><ol class="steps-ol">${p.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
         <a class="btn soft sm" href="${p.get}" target="_blank" rel="noopener">Abrir ${esc(p.name)} para crear mi clave ↗</a>
         <label class="lab" for="ai-key">Pega tu clave</label><input class="inp" id="ai-key" type="password" autocomplete="off" placeholder="Tu clave de ${esc(p.name)}">
@@ -459,22 +462,25 @@
   }
 
   /* ================= VERSIONES Y ACTUALIZACIONES ================= */
-  const VER = window.CUERDA_VERSION || '1.0.0';
+  const VER = window.CUERDA_VERSION || '1.0.0', BUILD = window.CUERDA_BUILD || '';
   const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) > (y[i] || 0)) return true; if ((x[i] || 0) < (y[i] || 0)) return false; } return false; };
   async function checkUpdate() {
-    if ($('#upd')) return;
+    if ($('#upd') || A.IN_CLAUDE || (window.Player && Player.active)) return; // dentro de Claude, Claude mismo carga la versión nueva
     try {
       const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
-      const v = await r.json(); if (!v || !v.version || !newer(v.version, VER)) return;
+      const v = await r.json(); if (!v || !v.version) return;
+      const isNew = v.build ? v.build !== BUILD : newer(v.version, VER); if (!isNew) return;
       const box = document.createElement('div'); box.id = 'upd'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
-      box.innerHTML = `<div class="card">${U.tutorSVG(S().settings ? S().settings.tutor : 'lia', 'cheer', 'tutor')}<span class="eyebrow">Versión ${esc(v.version)}</span><h2>Hay una versión nueva de Cuerda</h2>
-        <p class="small mut">Actualiza para seguir usando Cuerda. Tu progreso no se pierde.</p>
+      box.innerHTML = `<div class="card">${U.tutorSVG(S().settings ? S().settings.tutor : 'lia', 'cheer', 'tutor')}<h2>Hay una actualización de Cuerda</h2>
+        <p class="small mut">Se instala sola en <b id="updn">5</b> segundos. Tu progreso no se pierde.</p>
         <button class="btn" id="updgo">Actualizar ahora</button></div>`;
       document.body.appendChild(box); A.hush();
-      $('#updgo').onclick = async () => {
+      // Se aplica sola en 5 segundos (nunca aparece en medio de una lección)
+      let n = 5; const cd = setInterval(() => { n--; const e = $('#updn'); if (e) e.textContent = Math.max(0, n); if (n <= 0) { clearInterval(cd); $('#updgo') && $('#updgo').click(); } }, 1000);
+      $('#updgo').onclick = async () => { clearInterval(cd); if ($('#updgo').disabled) return;
         $('#updgo').disabled = true; $('#updgo').textContent = 'Actualizando…';
         // En iPhone/iPad (y algunos Android) ciertas promesas del service worker nunca terminan: todo va con tiempo límite
-        const u = location.pathname + '?v=' + encodeURIComponent(v.version) + '&t=' + Date.now();
+        const u = location.pathname + '?v=' + encodeURIComponent(v.build || v.version) + '&t=' + Date.now();
         let went = false; const go = () => { if (went) return; went = true; if (A.IN_CLAUDE) location.reload(); else { location.replace(u + location.hash); setTimeout(() => location.reload(), 1500); } };
         setTimeout(go, 3500);
         const lim = (p, ms = 1200) => Promise.race([p, new Promise(r => setTimeout(r, ms))]).catch(() => { });

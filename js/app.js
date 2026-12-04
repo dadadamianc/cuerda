@@ -67,9 +67,9 @@
     async email(m, p) { try { return await FB.auth.signInWithEmailAndPassword(m, p); } catch (e) { return FB.auth.createUserWithEmailAndPassword(m, p); } },
     out() { return FB.auth && FB.auth.signOut(); }
   };
-  async function ai(prompt, json, tier = 'default') {
+  async function ai(prompt, json, tier = 'default', ms) {
     if (caps.sample) { try { return json ? await caps.sample.json(prompt, { modelTier: tier }) : (await caps.sample(prompt, { modelTier: tier })).text; } catch (e) { if (e && e.code === 'not_granted') caps.sample = null; return null; } }
-    if (window.MyAI && MyAI.ready()) { try { return await MyAI.ask(prompt, json); } catch (e) { console.warn(e); toast(MyAI.explain(e), 5000); return null; } }
+    if (window.MyAI && MyAI.ready()) { try { return await MyAI.ask(prompt, json, null, ms); } catch (e) { console.warn(e); toast(MyAI.explain(e), 5000); return null; } }
     if (CONFIG.aiEndpoint) { try { const r = await fetch(CONFIG.aiEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, json }) }).then(r => r.json()); return json ? (typeof r.text === 'string' ? JSON.parse(r.text.replace(/^```json|```$/g, '')) : r.json) : r.text; } catch (e) { return null; } }
     return null;
   }
@@ -133,16 +133,30 @@
     const device = () => new Promise(res => {
       if (caps.tts) { talking(true); caps.tts.speak(text.slice(0, 1900), { language: t.lang, voice: t.voice, rate: S.settings.rate * t.rate }).then(() => res(done()), e => { if (e && e.code === 'not_granted') caps.tts = null; res(done()); }); return; }
       if (!window.speechSynthesis) return res(false);
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text), v = pickVoice(t);
-      if (v) u.voice = v; u.lang = v ? v.lang : t.lang; u.rate = S.settings.rate * t.rate; u.pitch = voicePitch(t, v); u.volume = S.settings.vol ?? 1;
-      let est = null, t0 = 0;
-      u.onstart = () => { talking(true); t0 = performance.now(); const dur = text.length / (14 * u.rate) * 1000; if (onProgress) est = setInterval(() => onProgress(Math.min(0.98, (performance.now() - t0) / dur)), 120); };
-      u.onboundary = e => { if (onProgress && e.charIndex != null) { clearInterval(est); est = null; onProgress(Math.min(1, e.charIndex / text.length)); } };
-      u.onend = u.onerror = () => { clearInterval(est); onProgress && onProgress(1); res(done()); };
-      speechSynthesis.speak(u);
-      // iOS a veces no dispara onend: lo cerramos por tiempo
-      setTimeout(() => { if (id === speakId && !speechSynthesis.speaking) { clearInterval(est); res(done()); } }, text.length / (8 * u.rate) * 1000 + 4000);
+      // Frases cortas, una tras otra: así iPhone, iPad y Chrome no cortan ni traban textos largos
+      const parts = (text.match(/[^.!?¡¿…]+[.!?…]*|[¡¿][^.!?]+[.!?]*/g) || [text]).map(x => x.trim()).filter(Boolean).reduce((a, x) => { const l = a[a.length - 1]; if (l && (l + ' ' + x).length < 160) a[a.length - 1] = l + ' ' + x; else a.push(x); return a; }, []);
+      const total = parts.reduce((a, x) => a + x.length + 1, 0); let doneChars = 0, k = 0, finished = false, keep = null;
+      const v = pickVoice(t), rate = S.settings.rate * t.rate;
+      const end = () => { if (finished) return; finished = true; clearInterval(keep); onProgress && onProgress(1); res(done()); };
+      const next = () => {
+        if (id !== speakId) return end();
+        if (k >= parts.length) return end();
+        const part = parts[k], u = new SpeechSynthesisUtterance(part);
+        if (v) u.voice = v; u.lang = v ? v.lang : t.lang; u.rate = rate; u.pitch = voicePitch(t, v); u.volume = S.settings.vol ?? 1;
+        let t0 = 0, est = null, fired = false;
+        const fin = () => { if (fired) return; fired = true; clearInterval(est); clearTimeout(guard); doneChars += part.length + 1; k++; setTimeout(next, 40); };
+        u.onstart = () => { talking(true); t0 = performance.now(); if (onProgress) est = setInterval(() => onProgress(Math.min(0.99, (doneChars + Math.min(part.length, (performance.now() - t0) / 1000 * 14 * rate)) / total)), 120); };
+        u.onboundary = e => { if (onProgress && e.charIndex != null) { clearInterval(est); est = null; onProgress(Math.min(0.99, (doneChars + e.charIndex) / total)); } };
+        u.onend = fin; u.onerror = fin;
+        // Si el sistema nunca avisa que terminó (pasa en iPhone), seguimos por tiempo
+        const guard = setTimeout(fin, part.length / (9 * rate) * 1000 + 3500);
+        try { speechSynthesis.resume(); } catch (e) { }
+        speechSynthesis.speak(u);
+      };
+      try { speechSynthesis.cancel(); } catch (e) { }
+      // Chrome detiene la voz si dura mucho: la mantenemos despierta
+      keep = setInterval(() => { if (speechSynthesis.speaking && !speechSynthesis.paused && !/iPhone|iPad|Macintosh/.test(navigator.userAgent)) { speechSynthesis.pause(); speechSynthesis.resume(); } }, 9000);
+      setTimeout(next, 120);
     });
     if (!IN_CLAUDE && window.Voz && Voz.ready() && (S.settings.accent === true || t.ai)) {
       return Voz.speak(text, tk, () => talking(true), onProgress).then(() => done(), () => id === speakId ? device() : false);
@@ -282,13 +296,15 @@
   async function aiSong(t, a, base) {
     const lvl = LES[Math.min(curIndex(), LES.length - 1)].lvl;
     const hint = base ? ` Progresión de referencia ya conocida: ${base.sec.map(x => x[0] + ': ' + x[1]).join(' | ')}.` : '';
+    const t0 = performance.now();
     const j = await ai(`Eres un arreglista de guitarra acústica. Prepara la canción COMPLETA "${t}"${a ? ' de ' + a : ''} para que un estudiante de nivel ${lvl}/10 la toque de principio a fin, siguiendo la grabación original.${hint}
 NO escribas letra. Devuelve SOLO JSON con esta forma:
 {"t":"título","a":"artista","key":"tonalidad real","bpm":número,"bpb":4,"dur":"m:ss duración de la grabación",
 "secs":{"Intro":{"bars":"G D Em C","strum":"D.D.D.D.","feel":"suave, solo rasgueos largos"},"Verso":{...},"Pre-coro":{...},"Coro":{...},"Puente":{...},"Outro":{...}},
 "form":["Intro","Verso","Pre-coro","Coro","Verso","Pre-coro","Coro","Puente","Coro","Coro","Outro"],
 "g":["género"],"tip":"consejo corto en español"}
-Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, para que la suma de compases dure lo mismo que la grabación (compases ≈ duración en segundos × bpm ÷ 60 ÷ bpb). En "bars" cada palabra es UN compás con un acorde en notación inglesa (G, Am, F#m, Bb, D/F#); usa "G:2 D:2" si hay dos acordes en un compás. Usa los acordes reales de la grabación (la app calcula el capo). "strum" son 8 corcheas con D (abajo), U (arriba), X (golpe apagado) y . (silencio); cambia el rasgueo y "feel" según la energía de cada sección (verso suave, coro fuerte, etc.). Si no conoces la canción con seguridad devuelve {"error":"no la conozco"}.`, true, 'default');
+Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, para que la suma de compases dure lo mismo que la grabación (compases ≈ duración en segundos × bpm ÷ 60 ÷ bpb). En "bars" cada palabra es UN compás con un acorde en notación inglesa (G, Am, F#m, Bb, D/F#); usa "G:2 D:2" si hay dos acordes en un compás. Usa los acordes reales de la grabación (la app calcula el capo). "strum" son 8 corcheas con D (abajo), U (arriba), X (golpe apagado) y . (silencio); cambia el rasgueo y "feel" según la energía de cada sección (verso suave, coro fuerte, etc.). Si no conoces la canción con seguridad devuelve {"error":"no la conozco"}.`, true, 'default', 120000);
+    if (j && window.MyAI && MyAI.ready()) MyAI.note('song', (performance.now() - t0) / 1000);
     if (!j || j.error || !j.secs || !Array.isArray(j.form)) return null;
     const bpb = +j.bpb === 3 ? 3 : +j.bpb === 6 ? 6 : 4, pat = x => /^[DUX.]{6,12}$/.test(x || '') ? x : 'D.DU.UDU';
     const secs = {};
@@ -303,11 +319,17 @@ Reglas: "form" es el orden REAL de toda la canción con todas sus repeticiones, 
     if (have && (have.full || !hasAI() || forceShort)) { hush(); window.Player.song(have); return; }
     if (!hasAI()) return window.Views.noAI(t, a);
     const box = document.createElement('div'); box.className = 'prep';
-    box.innerHTML = `<div class="card">${U.tutorSVG(S.settings.tutor, 'think', 'tutor big')}<h2>Preparando “${esc(have ? have.t : t)}” completa</h2><p class="mut">Estoy sacando todas sus partes en orden: intro, versos, coros, puente y final, con el rasgueo de cada una y el capo para tu nivel.</p><div class="bar"><i class="indet"></i></div>${have ? '<button class="btn ghost sm" data-act="prep-short">Tocar ya la versión corta</button>' : ''}</div>`;
-    document.body.appendChild(box); speak(`Dame un momentico, estoy preparando ${have ? have.t : t} completa.`);
-    let cancelled = false; const sb = box.querySelector('[data-act=prep-short]'); if (sb) sb.onclick = () => { cancelled = true; box.remove(); window.Player.song(have); };
+    const est = window.MyAI && MyAI.ready() ? MyAI.estSecs() : 30, ST = ['Buscando la canción…', 'Sacando los acordes de cada parte…', 'Armando el orden completo: intro, versos, coros…', 'Eligiendo el rasgueo de cada sección…', 'Ajustando el capo para tu nivel…', 'Revisando que dure lo mismo que la grabación…'];
+    box.innerHTML = `<div class="card">${U.tutorSVG(S.settings.tutor, 'think', 'tutor big')}<h2>Preparando “${esc(have ? have.t : t)}” completa</h2><p class="mut" id="pst">${ST[0]}</p>
+      <div class="bar"><i id="pbar" style="width:3%"></i></div><p class="small mut"><b id="pel">0 s</b> · suele tardar unos ${est} segundos con tu IA</p>
+      <div class="row" style="justify-content:center">${have ? '<button class="btn ghost sm" data-act="prep-short">Tocar ya la versión corta</button>' : ''}<button class="btn ghost sm" data-act="prep-cancel">Cancelar</button></div></div>`;
+    document.body.appendChild(box); speak(`Dame un momento, estoy preparando ${have ? have.t : t} completa.`);
+    const t0 = performance.now(), tick = setInterval(() => { const e = (performance.now() - t0) / 1000, f = 1 - Math.exp(-e / est * 1.6); box.querySelector('#pbar').style.width = Math.min(96, 3 + f * 93) + '%'; box.querySelector('#pel').textContent = Math.round(e) + ' s'; box.querySelector('#pst').textContent = e > est * 1.6 ? 'Tu IA está tardando más de lo normal; sigo esperando…' : ST[Math.min(ST.length - 1, Math.floor(e / Math.max(3, est / ST.length)))]; }, 500);
+    let cancelled = false; const sb = box.querySelector('[data-act=prep-short]'); if (sb) sb.onclick = () => { cancelled = true; clearInterval(tick); box.remove(); window.Player.song(have); };
+    box.querySelector('[data-act=prep-cancel]').onclick = () => { cancelled = true; clearInterval(tick); box.remove(); hush(); };
     const s = await aiSong(have ? have.t : t, have ? have.a : a, have);
-    if (cancelled) { if (s) { S.mySongs = (S.mySongs || []).concat(s); Store.save(); } return; }
+    clearInterval(tick);
+    if (cancelled) { if (s) { S.mySongs = (S.mySongs || []).concat(s); Store.save(); toast('“' + s.t + '” quedó lista en Mis canciones.'); } return; }
     box.remove();
     if (!s) return have ? window.Player.song(have) : window.Views.noAI(t, a, true);
     S.mySongs = (S.mySongs || []).filter(x => !(low(x.t) === low(s.t) && x.full)).concat(s); Store.save(); window.Player.song(s);

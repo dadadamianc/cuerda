@@ -1,7 +1,4 @@
 {
  "version": "1.5.3",
- "title": "Ajustes",
- "notes": [
-  "Conexión con la IA más estable, micrófono que se apaga solo, portadas en celulares, nueva animación de la mano y puntos por sesión."
- ]
+ "build": "d14436c00d"
 }
