@@ -32,11 +32,11 @@
       ${[0, 1, 2].map(i => `<g><rect x="${19 + i * 15}" y="80" width="6" height="14" rx="2" fill="#c9c2b2"/><ellipse cx="${22 + i * 15}" cy="78" rx="6" ry="5" fill="#ece6d8"/><rect x="${19 + i * 15}" y="138" width="6" height="14" rx="2" fill="#c9c2b2"/><ellipse cx="${22 + i * 15}" cy="154" rx="6" ry="5" fill="#ece6d8"/></g>`).join('')}
       ${[0, 1, 2, 3, 4, 5].map(i => `<line x1="62" x2="337" y1="${106 + i * 4}" y2="${106 + i * 4}" stroke="#f1e9d8" stroke-width="${1.6 - i * 0.16}" class="pstr" style="--d:${i * 0.07}s"/>`).join('')}
     </g>
-    ${label(46, 40, 'Cabeza', 'cabeza')}${W('cabeza', '<path d="M40 52l-6 34" class="arw"/>', 'data-z="0 60 150 110"')}
+    ${label(44, 34, 'Cabeza', 'cabeza')}${W('cabeza', '<path d="M40 46l-6 40" class="arw"/>', 'data-z="0 60 150 110"')}
     ${label(50, 205, 'Clavijas', 'clavija')}${W('clavija', '<path d="M40 193l-6-34" class="arw"/>', 'data-z="0 60 140 110"')}
-    ${label(96, 62, 'Cejuela', 'cejuela')}${W('cejuela', '<path d="M84 72l-18 28" class="arw"/>', 'data-z="20 60 130 100"')}
+    ${label(102, 64, 'Cejuela', 'cejuela')}${W('cejuela', '<path d="M90 74l-24 26" class="arw"/>', 'data-z="20 60 130 100"')}
     ${label(150, 190, 'Mástil', 'mastil')}${W('mastil', '<path d="M150 178v-46" class="arw"/>', 'data-z="50 60 200 120"')}
-    ${label(170, 62, 'Trastes', 'traste')}${W('traste', '<path d="M164 72l-8 30" class="arw"/>', 'data-z="90 60 140 100"')}
+    ${label(190, 64, 'Trastes', 'traste')}${W('traste', '<path d="M184 74l-26 28" class="arw"/>', 'data-z="90 60 140 100"')}
     ${label(300, 26, 'Cuerpo', 'cuerpo')}${W('cuerpo', '<path d="M300 38v20" class="arw"/>', 'data-z="200 20 200 190"')}
     ${label(250, 210, 'Boca', 'boca')}${W('boca', '<path d="M258 198l18-50" class="arw"/>', 'data-z="215 60 140 150"')}
     ${label(362, 210, 'Puente', 'puente')}${W('puente', '<path d="M354 198l-14-62" class="arw"/>', 'data-z="270 70 130 150"')}
@@ -62,7 +62,7 @@
       <g class="needle"><line x1="0" y1="0" x2="0" y2="-100" stroke="var(--pri)" stroke-width="6" stroke-linecap="round"/></g>
       <circle r="13" fill="var(--ink)"/>
     </g>
-    ${label(64, 214, '♭ Baja: aprieta', 'aprieta')}${label(336, 214, 'Alta: afloja ♯', 'afloja')}
+    ${label(86, 214, '♭ Baja: aprieta', 'aprieta')}${label(314, 214, 'Alta: afloja ♯', 'afloja')}
     <g transform="translate(52 60)" class="peg"><circle r="22" fill="#e9e2d2" stroke="#b9ab94" stroke-width="3"/><rect x="-5" y="-22" width="10" height="44" rx="5" fill="#b9ab94"/></g>
     <text x="52" y="105" text-anchor="middle" class="hint">clavija</text>
     <text x="340" y="70" text-anchor="middle" class="bigtxt nn">Mi</text><text x="340" y="92" text-anchor="middle" class="hint">6ª cuerda</text>

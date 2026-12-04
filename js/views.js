@@ -327,18 +327,22 @@
   const mp = { a: null };
   function miniHTML(info, label) {
     return `<div class="mplayer" data-mp="${esc(info.preview)}"><button class="mp-b" aria-label="Reproducir">${U.icon('play')}</button>
-      <div class="mp-mid"><div class="mp-top"><b>${esc(label || 'Escuchar un pedacito')}</b><span class="mp-t">0:00 / 0:30</span></div><div class="mp-bar"><i></i><span class="mp-eq">${'<em></em>'.repeat(5)}</span></div></div></div>`;
+      <div class="mp-mid"><div class="mp-top"><b>${esc(label || 'Escuchar un pedacito')}<span class="mp-eq">${'<em></em>'.repeat(4)}</span></b><span class="mp-t">0:00 / 0:30</span></div><div class="mp-bar"><i></i><u></u></div></div></div>`;
   }
   function miniWire(root, autoplay) {
     const el = root && root.querySelector('[data-mp]'); if (!el) return;
-    const b = el.querySelector('.mp-b'), bar = el.querySelector('.mp-bar'), fill = bar.querySelector('i'), tt = el.querySelector('.mp-t');
+    const b = el.querySelector('.mp-b'), bar = el.querySelector('.mp-bar'), fill = bar.querySelector('i'), knob = bar.querySelector('u'), tt = el.querySelector('.mp-t');
+    const pos = f => { f = Math.max(0, Math.min(1, f || 0)) * 100; fill.style.width = f + '%'; knob.style.left = f + '%'; };
+    const tick = () => { const a = mp.a; if (!document.body.contains(el) || !a || a.dataset.src !== el.dataset.mp || a.paused) { el._raf = 0; return; } pos(a.currentTime / (a.duration || 30)); el._raf = requestAnimationFrame(tick); };
     const fmt = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0');
-    const paint = () => { const a = mp.a, mine = a && a.dataset.src === el.dataset.mp, on = mine && !a.paused; el.classList.toggle('on', !!on); b.innerHTML = U.icon(on ? 'pause' : 'play'); if (mine) { fill.style.width = (a.currentTime / (a.duration || 30) * 100) + '%'; tt.textContent = fmt(a.currentTime) + ' / ' + fmt(a.duration || 30); } };
+    const paint = () => { const a = mp.a, mine = a && a.dataset.src === el.dataset.mp, on = mine && !a.paused; el.classList.toggle('on', !!on); b.innerHTML = U.icon(on ? 'pause' : 'play'); if (on && !el._raf) el._raf = requestAnimationFrame(tick); if (mine) { pos(a.currentTime / (a.duration || 30)); tt.textContent = fmt(a.currentTime) + ' / ' + fmt(a.duration || 30); } };
     const play = () => { if (!mp.a) { mp.a = new Audio(); mp.a.preload = 'auto'; ['timeupdate', 'play', 'pause', 'ended'].forEach(ev => mp.a.addEventListener(ev, () => document.querySelectorAll('[data-mp]').forEach(x => x._paint && x._paint()))); }
       if (mp.a.dataset.src !== el.dataset.mp) { mp.a.src = el.dataset.mp; mp.a.dataset.src = el.dataset.mp; } A.hush(); return mp.a.play().catch(() => { }); };
     el._paint = paint;
     b.onclick = () => { const a = mp.a; if (a && a.dataset.src === el.dataset.mp && !a.paused) a.pause(); else play(); };
-    bar.onclick = e => { const r = bar.getBoundingClientRect(); if (!mp.a || mp.a.dataset.src !== el.dataset.mp) play(); setTimeout(() => { if (mp.a) mp.a.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (mp.a.duration || 30); }, 80); };
+    const seek = e => { const r = bar.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); pos(f); if (!mp.a || mp.a.dataset.src !== el.dataset.mp) play(); setTimeout(() => { if (mp.a) mp.a.currentTime = f * (mp.a.duration || 30); }, 60); };
+    bar.onpointerdown = e => { e.preventDefault(); bar.classList.add('drag'); try { bar.setPointerCapture(e.pointerId); } catch (x) { } seek(e); bar.onpointermove = seek; };
+    bar.onpointerup = bar.onpointercancel = () => { bar.classList.remove('drag'); bar.onpointermove = null; };
     paint(); if (autoplay) play();
   }
   function miniStop() { if (mp.a) mp.a.pause(); }
@@ -606,7 +610,7 @@
     ({ inicio: viewHome, curso: viewCourse, fuentes: viewSources, canciones: viewSongs, herramientas: () => viewTools(sub), progreso: viewProgress, perfil: () => viewProfile(sub) }[view] || viewHome)();
     fab(); window.scrollTo(0, 0);
   }
-  window.addEventListener('hashchange', () => { if (window.Player) window.Player.closeTool(); render(); });
+  window.addEventListener('hashchange', () => { document.querySelectorAll('.mc-overlay').forEach(x => x.click()); if (window.Player) window.Player.closeTool(); render(); });
 
   document.addEventListener('click', async e => {
     const b = e.target.closest('button,a,[data-les]'); if (!b) return; const ds = b.dataset;

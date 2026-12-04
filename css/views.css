@@ -776,3 +776,44 @@ body.soft .view,body.soft .view *{animation:none!important}
 .syncst{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,#2bb673 10%,#fff);font-size:13.5px}
 .syncst.bad{background:color-mix(in srgb,#ff5a5f 12%,#fff)}
 .syncst .btn.sm{padding:7px 14px;font-size:13px}
+/* Reproductor v1.5.9.2: perilla centrada en la línea, avance suave */
+.mp-top b{display:inline-flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mp-eq{position:static;display:inline-flex;gap:2px;align-items:flex-end;height:12px;opacity:0;transition:opacity .3s;flex:none}
+.mp-eq em{width:3px;height:30%}
+.mp-bar{height:8px;margin:6px 0;touch-action:none;box-sizing:border-box}
+.mp-bar::before{content:"";position:absolute;inset:-10px 0}
+.mp-bar i{transition:none}
+.mp-bar i::after{content:none}
+.mp-bar u{position:absolute;top:50%;left:0;width:18px;height:18px;box-sizing:border-box;transform:translate(-50%,-50%);border-radius:50%;background:var(--surf);border:3px solid var(--pri);box-shadow:0 2px 8px -1px color-mix(in srgb,var(--pri) 55%,transparent);transition:transform .15s ease;pointer-events:none}
+.mplayer.on .mp-bar u,.mp-bar.drag u{transform:translate(-50%,-50%) scale(1.15)}
+.mplayer.on .mp-bar u{animation:mpk 1.6s ease-in-out infinite}
+@keyframes mpk{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--pri) 18%,transparent)}}
+/* Deslizadores: misma forma en iPhone, iPad, Android y computador; perilla centrada en la línea */
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:30px;padding:0;margin:4px 0;cursor:pointer;touch-action:pan-y}
+input[type=range]:focus{outline:none}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:var(--bar) 0/var(--p,50%) 100% no-repeat,color-mix(in srgb,var(--pri) 15%,var(--surf))}
+input[type=range]::-moz-range-track{height:8px;border-radius:99px;background:color-mix(in srgb,var(--pri) 15%,var(--surf))}
+input[type=range]::-moz-range-progress{height:8px;border-radius:99px;background:var(--bar)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:var(--surf);border:3px solid var(--pri);box-shadow:0 2px 8px -1px color-mix(in srgb,var(--pri) 55%,transparent);transition:transform .15s}
+input[type=range]::-moz-range-thumb{box-sizing:border-box;width:22px;height:22px;border-radius:50%;background:var(--surf);border:3px solid var(--pri);box-shadow:0 2px 8px -1px color-mix(in srgb,var(--pri) 55%,transparent)}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 5px color-mix(in srgb,var(--pri) 25%,transparent)}
+/* Dibujos de herramientas: etiquetas legibles y nada recortado */
+.ex-art{padding:14px 10px;margin-left:auto;margin-right:auto}
+.ex-art svg{overflow:visible;display:block;margin:0 auto}
+.ex-art .sw .lbg{display:inline}
+.ex-art .sw:not(.lit) .lt{fill:var(--ink)}
+/* Cifras de progreso: si sobra una tarjeta, ocupa toda la fila */
+@media(max-width:560px){.stats.big{grid-template-columns:repeat(2,minmax(0,1fr))}.stats.big>:last-child:nth-child(odd){grid-column:1/-1}}
+/* Aviso de enlazar en celular: icono y título juntos */
+@media(max-width:620px){.linkbar{display:grid;grid-template-columns:auto 1fr;align-items:start;gap:10px 12px}.linkbar .lb-ic{font-size:26px;margin-top:2px}.linkbar .btn{grid-column:1/-1;width:100%}}
+/* Notitas del fondo de las lecciones: suben por los costados, nunca sobre el texto */
+.pdeco span{font-size:24px}
+.pdeco span:nth-child(4){left:3%}.pdeco span:nth-child(5){left:auto;right:4%}.pdeco span:nth-child(6){left:9%}.pdeco span:nth-child(7){left:auto;right:10%}.pdeco span:nth-child(8){left:5%}
+@media(max-width:700px){.pdeco span{font-size:20px}.pdeco span:nth-child(n+4){filter:opacity(.6)}}
+/* Capo: los 8 botones siempre en una fila pareja */
+.capos{display:grid!important;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.capos button{min-width:0!important;width:100%;padding-left:0!important;padding-right:0!important}
+@media(max-width:420px){.capos{gap:4px}.capos button{height:40px;font-size:14px}}
+/* Botón del reproductor: color sólido del tema con brillo, sin arcoíris raro */
+.mp-b{background:linear-gradient(145deg,color-mix(in srgb,var(--pri) 78%,#fff),var(--pri))}

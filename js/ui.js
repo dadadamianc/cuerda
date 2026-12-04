@@ -255,3 +255,12 @@
 
   window.UI = { esc, icon, tutorSVG, TUTORS, chordSVG, fretboardSVG, tabStaffSVG, neckSVG, art, logo, wordmark, setFavicon };
 })();
+
+// Deslizadores bonitos e iguales en todos los dispositivos: la parte llena sigue a la perilla
+(function () {
+  const paint = r => { const mn = +r.min || 0, mx = +r.max || 100, v = +r.value; r.style.setProperty('--p', ((v - mn) / (mx - mn || 1) * 100) + '%'); };
+  const all = () => document.querySelectorAll('input[type=range]').forEach(paint);
+  document.addEventListener('input', e => { if (e.target && e.target.type === 'range') paint(e.target); }, true);
+  const start = () => { all(); new MutationObserver(() => { clearTimeout(start.t); start.t = setTimeout(all, 30); }).observe(document.body, { childList: true, subtree: true }); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
